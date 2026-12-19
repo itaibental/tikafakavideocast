@@ -1,7 +1,8 @@
 rules_version = '2';
-// כללי אבטחה לתיק ההפקה – וידאוקאסט (פרויקט Firebase: tikvideokast), גרסה 1.4
+// כללי אבטחה לתיק ההפקה – וידאוקאסט (פרויקט Firebase: tikvideokast), גרסה 1.5
 //
-// teachers/{email}           מסמך לכל מורה. נוצר ידנית ב-Console (Document ID = כתובת ה-Gmail).
+// config/admin               { pw: SHA-256 של סיסמת המורים }. נוצר ידנית ב-Console. אף אחד לא יכול לקרוא אותו.
+// teachers/{email}           מסמך לכל מורה. נוצר כשמורה מזין את הסיסמה הנכונה, או ידנית ב-Console.
 // users/{uid}                תלמיד שהתחבר נרשם כאן, כדי שהמורה יוכל לשבץ אותו.
 // teams/{id}                 צוות שהמורה יצר: { name, teacher, memberUids: [uid...], members: { uid: { slot, name } } }
 // teams/{id}/apps/{ya|yb}    התיק של הצוות.
@@ -18,9 +19,19 @@ service cloud.firestore {
     }
 
     // ---------- מורים ----------
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
     match /teachers/{email} {
       allow get: if signedIn() && request.auth.token.email == email;
-      allow list, write: if false;
+      // כניסת מורים: נוצר רק אם הגיבוב שנשלח זהה לזה שב-config/admin
+      allow create: if signedIn()
+        && request.auth.token.email == email
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['pw', 'name'])
+        && request.resource.data.pw == get(/databases/$(database)/documents/config/admin).data.pw;
+      allow list, update, delete: if false;
     }
 
     // ---------- תלמידים רשומים ----------

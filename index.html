@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!--
-  תיק הפקה – וידאוקאסט (י״א + י״ב בקובץ אחד)  v1.4.2
+  תיק הפקה – וידאוקאסט (י״א + י״ב בקובץ אחד)  v1.5.0
   יומן שינויים:
+  v1.5.0 (19.12.2026) – "כניסת מורים לדשבורד" עם סיסמה ועין להצגתה. הסיסמה לא בקוד: השרת משווה את הגיבוב שלה למסמך config/admin
+          ורק אז יוצר את teachers/<email>.
   v1.4.2 (19.12.2026) – הודעת שגיאה מפורטת כשההתחברות עם Google נכשלת (למשל דומיין שלא אושר ב-Firebase).
   v1.4.1 (19.12.2026) – דשבורד: כפתורי "תיק י״א / תיק י״ב" לכל צוות ושורת מעבר מהיר; בתוך התיק, פס "מצב מורה" עם חזרה לדשבורד.
   v1.4.0 (19.12.2026) – דשבורד מורה: יצירת צוותים, שיבוץ תלמידים לזוגות, והתקדמות לפי שלב וזוג באחוזים.
@@ -98,6 +100,13 @@ body.wide .pick{max-width:1200px;justify-content:flex-start}
 .pick .th .tn{font:inherit;font-size:19px;font-weight:800;border:1px solid transparent;border-radius:8px;padding:4px 8px;background:transparent;color:var(--ink);flex:1;min-width:0}
 .pick .th .tn:hover,.pick .th .tn:focus{border-color:var(--line)}
 .pick .del{color:#d62828;font-size:14px}
+.pick .admin{display:grid;gap:8px;max-width:340px;margin-top:8px;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.pick .admin label{font-weight:700;font-size:15px}
+.pick .pw{position:relative}
+.pick .pw input{font:inherit;font-size:17px;width:100%;box-sizing:border-box;padding:10px 44px 10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.pick .eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--mut);cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:8px}
+.pick .eye[aria-pressed=true]{color:var(--ink);background:var(--line)}
+.pick .admin .go{margin:0}
 .pick .go.sm{min-height:38px;font-size:15px;padding:0 14px;margin:0;white-space:nowrap}
 .pick .jump{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:15px;background:color-mix(in srgb,var(--line) 35%,var(--bg));border-radius:12px;padding:10px 14px;margin:4px 0 14px}
 .pick .slots4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px}
@@ -428,7 +437,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-cont
 <div class="band">
   <header>
     <div>
-      <h1>פרויקטון וידאוקאסט י״א <span class="ver">v1.4.2</span></h1>
+      <h1>פרויקטון וידאוקאסט י״א <span class="ver">v1.5.0</span></h1>
       <p class="sub" id="pairLine"></p>
     </div>
     <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
@@ -461,7 +470,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-cont
 <div class="band">
   <header>
     <div>
-      <h1>הפקת גמר וידאוקאסט י״ב <span class="ver">v1.4.2</span></h1>
+      <h1>הפקת גמר וידאוקאסט י״ב <span class="ver">v1.5.0</span></h1>
       <p class="sub" id="pairLine"></p>
     </div>
     <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
@@ -1004,6 +1013,9 @@ async function firebaseDB(){
     signIn:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
     signOut:()=>A.signOut(auth),
     isTeacher:async u=>{try{return (await F.getDoc(F.doc(db,'teachers',u.email))).exists()}catch(e){return false}},
+    /* כניסת מורים: שולחים גיבוב (SHA-256) של הסיסמה. כללי האבטחה משווים אותו למסמך config/admin, שאף אחד לא יכול לקרוא */
+    unregister:u=>F.deleteDoc(F.doc(db,'users',u.uid)),
+    claimTeacher:(u,hash)=>F.setDoc(F.doc(db,'teachers',u.email),{pw:hash,name:u.displayName||''}),
     register:u=>F.setDoc(F.doc(db,'users',u.uid),{name:u.displayName||'',first:firstName(u),email:u.email||'',photo:u.photoURL||'',seen:F.serverTimestamp()},{merge:true}),
     myTeam:async u=>{const q=await F.getDocs(F.query(F.collection(db,'teams'),F.where('memberUids','array-contains',u.uid)));return q.empty?null:{code:q.docs[0].id,...q.docs[0].data()}},
     listTeams:async()=>(await F.getDocs(F.collection(db,'teams'))).docs.map(d=>({code:d.id,...d.data()})),
@@ -1084,13 +1096,28 @@ let DB=null,USER=null,TEAM=null,TEACHER=false,MYSLOT=null,ALL_TEAMS=false;
 function showSignedOut(err){P().dataset.mode='';view(`<p class="lead">כדי שהתיק יישמר ושכל חברי הצוות יעבדו עליו יחד, מתחברים עם חשבון Google.</p>
   <button class="gbtn" data-act="in"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>התחברות עם Google</button>
   ${err?`<p class="err">${esc(err)}</p>`:''}
-  <p class="demo"><button class="lnk" data-act="demo">כניסה למצב דוגמה</button> · בלי התחברות, הכול נשמר במכשיר הזה בלבד</p>`)}
+  <p class="demo"><button class="lnk" data-act="demo">כניסה למצב דוגמה</button> · בלי התחברות, הכול נשמר במכשיר הזה בלבד</p>${adminLink()}`)}
 function showDemo(){P().dataset.mode='demo';view(`<div class="ubar"><span>מצב דוגמה</span><button class="lnk" data-act="back">חזרה להתחברות</button></div>`+appCards('<p class="note">מצב דוגמה: השמות והתשובות לדוגמה, והכול נשמר במכשיר הזה בלבד.</p>'))}
 function showWaiting(){P().dataset.mode='';
-  view(userBar(USER)+`<div class="wait"><b>המורה עוד לא שיבץ/ה אותך לצוות.</b><p>אחרי השיבוץ, תיק ההפקה של הצוות שלך יופיע כאן. אם כבר שובצת, אפשר לרענן.</p><button class="go" data-act="recheck">רענון</button></div>`)}
+  view(userBar(USER)+`<div class="wait"><b>המורה עוד לא שיבץ/ה אותך לצוות.</b><p>אחרי השיבוץ, תיק ההפקה של הצוות שלך יופיע כאן. אם כבר שובצת, אפשר לרענן.</p><button class="go" data-act="recheck">רענון</button></div>${adminLink()}`)}
 function showTeam(){P().dataset.mode='team';
   const SL={s1:'זוג א׳',s2:'זוג א׳',s3:'זוג ב׳',s4:'זוג ב׳'};
   view(userBar(USER,` · ${esc(SL[MYSLOT]||'')}`)+`<div class="tcard"><b>${esc(TEAM.name||'הצוות שלי')}</b><span>${teamLine(TEAM)}</span></div>`+appCards())}
+
+/* כניסת מורים לדשבורד עם סיסמה (הסיסמה לא נמצאת בקוד. השרת בודק אותה) */
+let PENDING_ADMIN=null;
+const EYE='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+function adminLink(){return `<p class="demo"><button class="lnk" data-act="admin">כניסת מורים לדשבורד</button></p><div id="adminBox"></div>`}
+function adminForm(err){return `<form class="admin" data-admin="1" autocomplete="off"><label for="apw">סיסמת מורים</label><div class="pw"><input id="apw" type="password" autocomplete="current-password" dir="ltr"><button type="button" class="eye" data-act="eye" aria-label="הצגת הסיסמה" aria-pressed="false">${EYE}</button></div><button class="go" type="submit">כניסה לדשבורד</button>${err?`<p class="err">${esc(err)}</p>`:''}<p class="note">אחרי הסיסמה מתחברים עם חשבון Google של המורה.</p></form>`}
+async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function tryAdmin(){const h=PENDING_ADMIN;PENDING_ADMIN=null;
+  try{await DB.claimTeacher(USER,h)}catch(e){console.error(e);return false}
+  try{await DB.unregister(USER)}catch(e){}  // מורה לא מופיע ברשימת התלמידים לשיבוץ
+  return true}
+document.addEventListener('submit',async e=>{if(!e.target.matches('[data-admin]'))return;e.preventDefault();
+  const v=($('apw').value||'');if(!v)return;PENDING_ADMIN=await sha256(v);
+  if(USER){view('<p class="lead">בודק…</p>');if(await tryAdmin())afterSignIn();else{afterSignIn(true)}}
+  else{try{await DB.signIn()}catch(err){PENDING_ADMIN=null;showSignedOut(authError(err))}}});
 
 /* הסבר לשגיאות התחברות נפוצות */
 function authError(err){const c=err&&err.code||'',host=location.hostname;
@@ -1159,6 +1186,8 @@ document.addEventListener('click',async e=>{
   const o=e.target.closest('[data-open]');if(o){TEAM=await DB.getTeam(o.dataset.team);if(TEAM)start(o.dataset.open);return}
   const d=e.target.closest('[data-del]');if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent='למחוק? לחיצה נוספת';return}await DB.deleteTeam(d.dataset.del);showTeacher();return}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
+  if(act==='admin'){const bx=$('adminBox');if(bx){bx.innerHTML=bx.innerHTML?'':adminForm();const i=$('apw');if(i)i.focus()}return}
+  if(act==='eye'){const i=$('apw'),on=i.type==='password';i.type=on?'text':'password';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'הסתרת הסיסמה':'הצגת הסיסמה');i.focus();return}
   if(act==='demo')showDemo();
   else if(act==='back')boot();
   else if(act==='in'){b.disabled=true;try{await DB.signIn()}catch(err){console.error(err);showSignedOut(authError(err))}}
@@ -1167,14 +1196,16 @@ document.addEventListener('click',async e=>{
   else if(act==='newteam'){b.disabled=true;try{const n=await DB.listTeams();await DB.createTeam('צוות '+(n.length+1),USER.email)}catch(err){console.error(err)}showTeacher()}
 });
 
-async function afterSignIn(){
+async function afterSignIn(badPw){
   view('<p class="lead">טוען…</p>');
   TEACHER=await DB.isTeacher(USER);
+  if(!TEACHER&&PENDING_ADMIN){if(await tryAdmin())TEACHER=await DB.isTeacher(USER);else badPw=true}
+  PENDING_ADMIN=null;
   if(TEACHER){showTeacher();return}
   try{await DB.register(USER)}catch(e){console.error(e)}
   try{TEAM=await DB.myTeam(USER)}catch(e){console.error(e);TEAM=null}
-  if(!TEAM){showWaiting();return}
-  MYSLOT=(TEAM.members[USER.uid]||{}).slot;showTeam();
+  if(!TEAM)showWaiting();else{MYSLOT=(TEAM.members[USER.uid]||{}).slot;showTeam()}
+  if(badPw){const bx=$('adminBox');if(bx)bx.innerHTML=adminForm('הסיסמה שגויה.');else P().insertAdjacentHTML('afterbegin','<p class="err">הסיסמה שגויה.</p>')}
 }
 let unsub=null;
 async function boot(){

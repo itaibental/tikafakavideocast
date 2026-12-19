@@ -1,11 +1,13 @@
-# תיק הפקה – וידאוקאסט v1.4.2
+# תיק הפקה – וידאוקאסט v1.5.0
 
 ## הפעלת ההתחברות עם Google (פעם אחת, ב-Firebase Console של tikvideokast)
 1. **Authentication ← Sign-in method ← Google**: מפעילים (Enable) ושומרים.
 2. **Authentication ← Settings ← Authorized domains**: מוסיפים את הדומיין שבו האתר יושב (למשל `itai.github.io`). ההתחברות לא עובדת כשפותחים את הקובץ ישירות מהמחשב (file://), רק מאתר.
 3. **Firestore Database ← Create database**: מצב Production, אזור באירופה (למשל `europe-west1`).
 4. **Firestore ← Rules**: מדביקים את התוכן של `firestore.rules` ולוחצים Publish.
-5. **מורים**: ב-Firestore ← Data יוצרים אוסף `teachers`, ובו מסמך לכל מורה. ה-Document ID הוא כתובת ה-Gmail של המורה, והשדות לא משנים (אפשר `name`).
+5. **סיסמת המורים**: ב-Firestore ← Data יוצרים אוסף `config` ובו מסמך שה-Document ID שלו `admin`, עם שדה אחד: `pw` (string) = הגיבוב SHA-256 של הסיסמה.
+   מורה נכנס ב"כניסת מורים לדשבורד", מזין את הסיסמה ומתחבר עם Google. השרת בודק את הסיסמה ורושם אותו כמורה.
+   כדי להחליף סיסמה, מחליפים את `pw` בגיבוב חדש (למשל דרך https://emn178.github.io/online-tools/sha256.html). מורים שכבר נרשמו נשארים מורים.
 
 ## איך זה עובד
 - **תלמיד** מתחבר עם Google ונרשם אוטומטית. עד שהמורה משבץ אותו לצוות הוא רואה רק הודעה "המורה עוד לא שיבץ/ה אותך לצוות".
