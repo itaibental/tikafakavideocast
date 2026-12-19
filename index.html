@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!--
-  תיק הפקה – וידאוקאסט (י״א + י״ב בקובץ אחד)  v1.4.0
+  תיק הפקה – וידאוקאסט (י״א + י״ב בקובץ אחד)  v1.4.2
   יומן שינויים:
+  v1.4.2 (19.12.2026) – הודעת שגיאה מפורטת כשההתחברות עם Google נכשלת (למשל דומיין שלא אושר ב-Firebase).
+  v1.4.1 (19.12.2026) – דשבורד: כפתורי "תיק י״א / תיק י״ב" לכל צוות ושורת מעבר מהיר; בתוך התיק, פס "מצב מורה" עם חזרה לדשבורד.
   v1.4.0 (19.12.2026) – דשבורד מורה: יצירת צוותים, שיבוץ תלמידים לזוגות, והתקדמות לפי שלב וזוג באחוזים.
           רק המורה יוצר צוותים ומשבץ. תלמיד שהתחבר נרשם (users) ומחכה לשיבוץ, ורואה רק את התיק של הצוות שלו.
           כל תיק שומר סיכום התקדמות (j.prog) בכל שמירה.
@@ -38,7 +40,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
-<style>html,body{margin:0}.fbtns{display:flex;flex-wrap:wrap;gap:8px}</style>
+<style>html,body{margin:0}.fbtns{display:flex;flex-wrap:wrap;gap:8px}.tbanner{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#16161a;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:16px;font-weight:700;font-size:15px}.tbanner .ghost{background:#fff;color:#16161a;border-color:#fff}</style>
 
 <!-- ===== 1. מסך הפתיחה ===== -->
 <style id="css-pick">
@@ -96,6 +98,8 @@ body.wide .pick{max-width:1200px;justify-content:flex-start}
 .pick .th .tn{font:inherit;font-size:19px;font-weight:800;border:1px solid transparent;border-radius:8px;padding:4px 8px;background:transparent;color:var(--ink);flex:1;min-width:0}
 .pick .th .tn:hover,.pick .th .tn:focus{border-color:var(--line)}
 .pick .del{color:#d62828;font-size:14px}
+.pick .go.sm{min-height:38px;font-size:15px;padding:0 14px;margin:0;white-space:nowrap}
+.pick .jump{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:15px;background:color-mix(in srgb,var(--line) 35%,var(--bg));border-radius:12px;padding:10px 14px;margin:4px 0 14px}
 .pick .slots4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px}
 .pick .slot{display:grid;gap:3px;font-size:13px;color:var(--mut);font-weight:700}
 .pick .slot select{font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -424,7 +428,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-cont
 <div class="band">
   <header>
     <div>
-      <h1>פרויקטון וידאוקאסט י״א <span class="ver">v1.4.0</span></h1>
+      <h1>פרויקטון וידאוקאסט י״א <span class="ver">v1.4.2</span></h1>
       <p class="sub" id="pairLine"></p>
     </div>
     <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
@@ -457,7 +461,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-cont
 <div class="band">
   <header>
     <div>
-      <h1>הפקת גמר וידאוקאסט י״ב <span class="ver">v1.4.0</span></h1>
+      <h1>הפקת גמר וידאוקאסט י״ב <span class="ver">v1.4.2</span></h1>
       <p class="sub" id="pairLine"></p>
     </div>
     <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
@@ -1088,6 +1092,15 @@ function showTeam(){P().dataset.mode='team';
   const SL={s1:'זוג א׳',s2:'זוג א׳',s3:'זוג ב׳',s4:'זוג ב׳'};
   view(userBar(USER,` · ${esc(SL[MYSLOT]||'')}`)+`<div class="tcard"><b>${esc(TEAM.name||'הצוות שלי')}</b><span>${teamLine(TEAM)}</span></div>`+appCards())}
 
+/* הסבר לשגיאות התחברות נפוצות */
+function authError(err){const c=err&&err.code||'',host=location.hostname;
+  const m={'auth/popup-closed-by-user':'','auth/cancelled-popup-request':'',
+    'auth/unauthorized-domain':`הכתובת ${host} עוד לא מאושרת להתחברות. ב-Firebase Console: Authentication ← Settings ← Authorized domains ← Add domain ← ${host}.`,
+    'auth/operation-not-allowed':'ההתחברות עם Google לא מופעלת. ב-Firebase Console: Authentication ← Sign-in method ← Google ← Enable.',
+    'auth/configuration-not-found':'Authentication עוד לא הופעל בפרויקט. ב-Firebase Console: Authentication ← Get started, ואז מפעילים את Google.',
+    'auth/popup-blocked':'הדפדפן חסם את חלון ההתחברות. אפשרו חלונות קופצים לאתר הזה ונסו שוב.',
+    'auth/network-request-failed':'אין חיבור לאינטרנט, או שהרשת חוסמת את Google. נסו שוב.'};
+  return c in m?m[c]:`ההתחברות לא הצליחה (${c||'שגיאה לא ידועה'}). נסו שוב.`}
 /* ---------- דשבורד מורה ---------- */
 async function showTeacher(){P().dataset.mode='teacher';document.body.classList.add('wide');
   view(userBar(USER,' · מורה')+`<div class="dhead"><h2>הצוותים שלי</h2><div class="dact"><label class="lnk"><input type="checkbox" id="allTeams" ${ALL_TEAMS?'checked':''}> כל הצוותים בבית הספר</label><button class="go" data-act="newteam">+ צוות חדש</button></div></div><div id="dash" class="note">טוען…</div>`);
@@ -1107,9 +1120,10 @@ async function showTeacher(){P().dataset.mode='teacher';document.body.classList.
           <div class="psub"><span>משותף ${bar(p.shared)}</span><span>זוג א׳ ${bar(p.pA,'#1769e0')}</span><span>זוג ב׳ ${bar(p.pB,'#2a9d4b')}</span></div>
           <details><summary>פירוט לפי שלבים${p.at?` · עודכן ${new Date(p.at).toLocaleDateString('he-IL')}`:''}</summary><table class="ptab"><thead><tr><th>שלב</th><th>זוג א׳</th><th>זוג ב׳</th></tr></thead><tbody>${st}</tbody></table></details>
           <button class="lnk" data-open="${a}" data-team="${esc(t.code)}">פתיחת התיק ←</button></div>`};
-      return `<section class="team"><div class="th"><input class="tn" value="${esc(t.name||'')}" data-rename="${esc(t.code)}" aria-label="שם הצוות">${(t.memberUids||[]).length?'':`<button class="lnk del" data-del="${esc(t.code)}">מחיקה</button>`}</div>
+      return `<section class="team"><div class="th"><input class="tn" value="${esc(t.name||'')}" data-rename="${esc(t.code)}" aria-label="שם הצוות"><button class="go sm" data-open="ya" data-team="${esc(t.code)}">תיק י״א ←</button><button class="go sm" data-open="yb" data-team="${esc(t.code)}">תיק י״ב ←</button>${(t.memberUids||[]).length?'':`<button class="lnk del" data-del="${esc(t.code)}">מחיקה</button>`}</div>
         <div class="slots4">${slots}</div><div class="papps">${appBox('ya','י״א · פרויקטון')}${appBox('yb','י״ב · הפקת גמר')}</div></section>`};
-    $('dash').outerHTML=`<div id="dash">${free.length?`<p class="note">${free.length} תלמידים התחברו ועוד לא שובצו: ${free.map(u=>esc(u.name||u.email)).join(', ')}</p>`:'<p class="note">כל התלמידים שהתחברו שובצו לצוותים.</p>'}
+    const jump=mine.length?`<div class="jump"><b>מעבר מהיר לתיק:</b>${mine.map(t=>`<span>${esc(t.name||t.code)}: <button class="lnk" data-open="ya" data-team="${esc(t.code)}">י״א</button> · <button class="lnk" data-open="yb" data-team="${esc(t.code)}">י״ב</button></span>`).join('')}</div>`:'';
+    $('dash').outerHTML=`<div id="dash">${jump}${free.length?`<p class="note">${free.length} תלמידים התחברו ועוד לא שובצו: ${free.map(u=>esc(u.name||u.email)).join(', ')}</p>`:'<p class="note">כל התלמידים שהתחברו שובצו לצוותים.</p>'}
       ${mine.length?`<div class="teams">${mine.map((t,i)=>card(t,progs[i])).join('')}</div>`:'<p class="note">עוד אין צוותים. יוצרים צוות בכפתור "+ צוות חדש", ומשבצים אליו תלמידים שהתחברו לאפליקציה.</p>'}</div>`;
   }catch(e){console.error(e);$('dash').textContent='לא הצלחתי לטעון את הדשבורד. בדקו שהחשבון שלכם מוגדר כמורה.'}}
 
@@ -1127,6 +1141,8 @@ async function start(id){
   document.title=app.title;window.scrollTo(0,0);
   window[app.run]();
   if(window.VC_CTX){$('reset').hidden=true;setStatus(`נשמר בענן · ${window.VC_CTX.team||''}`)}
+  if(mode==='teacher'){document.querySelectorAll('[data-switch]').forEach(x=>x.textContent='חזרה לדשבורד');
+    const h=document.querySelector('.band header');if(h)h.insertAdjacentHTML('beforebegin',`<div class="tbanner"><span>מצב מורה · ${esc(TEAM.name||'')}</span><button class="ghost" data-switch="1">← חזרה לדשבורד</button></div>`)}
 }
 
 document.addEventListener('change',async e=>{
@@ -1145,7 +1161,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
   if(act==='demo')showDemo();
   else if(act==='back')boot();
-  else if(act==='in'){b.disabled=true;try{await DB.signIn()}catch(err){showSignedOut(err&&err.code==='auth/popup-closed-by-user'?'':'ההתחברות לא הצליחה. נסו שוב.')}}
+  else if(act==='in'){b.disabled=true;try{await DB.signIn()}catch(err){console.error(err);showSignedOut(authError(err))}}
   else if(act==='out'){document.body.classList.remove('wide');await DB.signOut()}
   else if(act==='recheck')afterSignIn();
   else if(act==='newteam'){b.disabled=true;try{const n=await DB.listTeams();await DB.createTeam('צוות '+(n.length+1),USER.email)}catch(err){console.error(err)}showTeacher()}

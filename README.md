@@ -1,4 +1,4 @@
-# תיק הפקה – וידאוקאסט v1.4.0
+# תיק הפקה – וידאוקאסט v1.4.2
 
 ## הפעלת ההתחברות עם Google (פעם אחת, ב-Firebase Console של tikvideokast)
 1. **Authentication ← Sign-in method ← Google**: מפעילים (Enable) ושומרים.
