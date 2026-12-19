@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--
+  תיק הפקה – וידאוקאסט (י״א + י״ב בקובץ אחד)  v1.4.0
+  יומן שינויים:
+  v1.4.0 (19.12.2026) – דשבורד מורה: יצירת צוותים, שיבוץ תלמידים לזוגות, והתקדמות לפי שלב וזוג באחוזים.
+          רק המורה יוצר צוותים ומשבץ. תלמיד שהתחבר נרשם (users) ומחכה לשיבוץ, ורואה רק את התיק של הצוות שלו.
+          כל תיק שומר סיכום התקדמות (j.prog) בכל שמירה.
+  v1.3.0 (19.12.2026) – התחברות עם Google (Firebase: tikvideokast). תלמיד יוצר רביעייה או מצטרף עם קוד,
+          ובוחר את המקום שלו (זוג א׳ או ב׳). התיק נשמר ב-Firestore ומסתנכרן בין חברי הרביעייה.
+          מורה (מסמך teachers/<email> ב-Firestore) רואה את כל הרביעיות, נותן משוב וציונים.
+          מצב דוגמה בלי התחברות נשאר, עם שמירה במכשיר בלבד. כללי האבטחה: firestore.rules.
+  v1.2.0 (19.12.2026) – התיק בנוי לרביעייה שמתחלקת לשני זוגות (STU, PAIROF ו-PAIR בראש הקוד של כל גרסה).
+          י״א: נושא-על ותחקיר משותפים לרביעייה, וכל זוג מפיק פרק אולפן משלו.
+          י״ב: קונספט ואיחוד פרקי האולפן משותפים; כל זוג מפיק פרק חוץ (תכנון, יום צילום, עריכה);
+          ואז הרביעייה מרכיבה מגזין: ליינאפ (יעד 20 דקות), תסריט, שפה גרפית משותפת, הקלטת קטעי קישור,
+          עריכת המגזין, כתוביות, תיעוד AI והגשה. השלב "ראיון אולפן נוסף" הוסר.
+  v1.1.0 (19.12.2026) – כל הצ'קבוקסים עברו לעמוד נפרד "צ'קליסט הפקה" (כפתור מתחת לרשימת השלבים).
+          שלבים שהיו בהם רק צ'קבוקסים מופיעים עכשיו רק בצ'קליסט.
+          בחירת רקע מגלריה הוחלפה בתיבת טקסט חופשי, עם רשימת רקעים להורדה.
+          לכל סעיף נוסף הסבר בשפה פשוטה (HELP בקוד של כל גרסה).
+  v1.0.0 (19.12.2026) – איחוד שני התיקים לקובץ אחד, עם מסך פתיחה לבחירת הגרסה:
+          פרויקטון וידאוקאסט י״א והפקת גמר וידאוקאסט י״ב.
+          גרסה עצמאית: שמירה במכשיר בלבד (localStorage), בלי שמירה בענן, התחברות,
+          טלפרומפטר חיצוני, מנוע תמלול חיצוני או בוטים אוטומטיים.
+          כתוביות: מדביקים קובץ SRT ומורידים אותו. תמלול ראיונות: מדביקים בתיבה.
+
+  מבנה הקובץ:
+  1. עיצוב מסך הפתיחה (style#css-pick)
+  2. עיצוב כל גרסה (style#css-ya, style#css-yb) – רק העיצוב של הגרסה שנבחרה פעיל
+  3. מסך הפתיחה (#pick) ותבניות ה-HTML של כל גרסה (template#tpl-ya, template#tpl-yb)
+  4. קוד כל גרסה (function APP_YA, function APP_YB) ומפעיל קטן בסוף
+-->
+<title>תיק הפקה – וידאוקאסט</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>html,body{margin:0}.fbtns{display:flex;flex-wrap:wrap;gap:8px}</style>
+
+<!-- ===== 1. מסך הפתיחה ===== -->
+<style id="css-pick">
+.pick{color-scheme:light dark;--bg:light-dark(#ffffff,#121216);--ink:light-dark(#16161a,#f1f1f4);--mut:light-dark(#5d5d68,#a6a6b2);--line:light-dark(#e3e3ea,#2c2c35);
+  min-height:100vh;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:Heebo,system-ui,sans-serif;
+  display:flex;flex-direction:column;justify-content:center;max-width:860px;margin:0 auto;padding:40px 20px}
+.pick h1{font-size:clamp(30px,6vw,44px);font-weight:800;margin:0 0 6px;letter-spacing:-.01em}
+.pick .lead{font-size:18px;color:var(--mut);margin:0 0 28px}
+.pick .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.pick .opt{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg);
+  display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.pick .opt:hover{transform:translateY(-2px);box-shadow:0 8px 24px color-mix(in srgb,var(--c) 22%,transparent)}
+.pick .opt:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.pick .opt i{display:block;height:10px;background:var(--c)}
+.pick .opt div{padding:20px 22px 22px}
+.pick .opt small{display:block;font-size:14px;font-weight:700;color:var(--c);margin-bottom:4px}
+.pick .opt b{display:block;font-size:24px;font-weight:800;margin-bottom:8px}
+.pick .opt p{margin:0;font-size:16px;color:var(--mut);line-height:1.5}
+.pick .opt span{display:inline-block;margin-top:16px;font-weight:700;color:var(--c)}
+.pick .ubar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--mut);margin:0 0 18px}
+.pick .ubar span{display:inline-flex;align-items:center;gap:8px}
+.pick .ubar img{width:28px;height:28px;border-radius:50%}
+.pick .lnk{all:unset;cursor:pointer;color:#7b3fe4;font-weight:700;font-size:15px}
+.pick .lnk:focus-visible{outline:2px solid #7b3fe4;outline-offset:2px}
+.pick .gbtn{display:inline-flex;align-items:center;gap:12px;font:inherit;font-weight:700;font-size:17px;min-height:52px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.pick .gbtn:disabled{opacity:.6}
+.pick .demo{margin-top:22px;font-size:14px;color:var(--mut)}
+.pick .note{font-size:15px;color:var(--mut);margin:0 0 10px}
+.pick .err{color:#d62828;font-weight:700}
+.pick .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.pick section{border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.pick section h3{margin:0 0 4px;font-size:19px}
+.pick input[type=text],.pick input:not([type]){font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.pick .go{font:inherit;font-weight:700;font-size:16px;min-height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;margin-top:12px}
+.pick .go:disabled{opacity:.5}
+.pick .slots{display:grid;gap:6px}
+.pick .slots label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.pick .slots label.off{opacity:.5;cursor:default}
+.pick .tcard{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:18px;font-size:15px;color:var(--mut)}
+.pick .tcard b{font-size:19px;color:var(--ink)}
+.pick .tcard code{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.08em}
+.pick .tlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pick .tlist .tcard{cursor:pointer;margin:0}
+.pick .tlist .tcard:hover{border-color:var(--ink)}
+body.wide .pick{max-width:1200px;justify-content:flex-start}
+.pick .wait{border:1px dashed var(--line);border-radius:16px;padding:22px}
+.pick .wait b{font-size:20px}
+.pick .dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.pick .dhead h2{margin:0;font-size:24px}
+.pick .dact{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pick .dact .go{margin:0}
+.pick .teams{display:grid;gap:16px}
+.pick .team{padding:16px 18px}
+.pick .th{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.pick .th .tn{font:inherit;font-size:19px;font-weight:800;border:1px solid transparent;border-radius:8px;padding:4px 8px;background:transparent;color:var(--ink);flex:1;min-width:0}
+.pick .th .tn:hover,.pick .th .tn:focus{border-color:var(--line)}
+.pick .del{color:#d62828;font-size:14px}
+.pick .slots4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px}
+.pick .slot{display:grid;gap:3px;font-size:13px;color:var(--mut);font-weight:700}
+.pick .slot select{font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pick .papps{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start}
+.pick .pap{background:color-mix(in srgb,var(--line) 35%,var(--bg));border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.pick .pt{display:flex;align-items:center;gap:10px}
+.pick .pt b{min-width:120px}
+.pick .pbar{display:inline-block;flex:1;min-width:60px;height:8px;border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle}
+.pick .pbar i{display:block;height:100%;background:#e0237a;border-radius:99px}
+.pick .pn{font-size:13px;font-variant-numeric:tabular-nums;min-width:38px;display:inline-block;text-align:left}
+.pick .psub{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.pick .psub span{display:flex;align-items:center;gap:8px}
+.pick details summary{cursor:pointer;font-size:14px;color:var(--mut)}
+.pick .ptab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.pick .ptab th{text-align:right;color:var(--mut);font-weight:600;padding:4px}
+.pick .ptab td{padding:4px;border-top:1px solid var(--line)}
+.pick .ptab td.pc{width:30%}
+.pick .ptab td.pc .pbar{width:60%}
+</style>
+
+<!-- ===== 2א. עיצוב: פרויקטון וידאוקאסט י״א ===== -->
+<style id="css-ya" media="not all">
+/* VOICE everyday, a student production folder used on a phone
+   IDEA a production portfolio: stage cards with a coloured top bar, like the existing tik
+   PICTURE the stage ribbon: 13 segments that fill as stages complete, coloured by stage
+   COLOUR white ground, near-black ink, studio magenta accent, one colour per stage bar
+   TYPE Heebo 800 for titles, Heebo 400/500 for text
+   LAYOUT title + role switch, ribbon, then one stage card at a time; same order on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121216);--ink:light-dark(#16161a,#f1f1f4);--mut:light-dark(#5d5d68,#a6a6b2);--line:light-dark(#e3e3ea,#2c2c35);--panel:light-dark(#f6f6f9,#1b1b21);--acc:#e0237a;--ok:#1f9d5b;--fb:light-dark(#fff6df,#2a2416);--fbl:light-dark(#e9c46a,#7a6528)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;direction:rtl;overflow-x:clip;margin:0}
+.band{padding-block:20px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:860px;margin-inline:auto}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+.ver{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.ribbon{display:grid;grid-template-columns:repeat(var(--n,15),minmax(0,1fr));gap:4px;margin:22px 0 6px}
+.ribbon button{height:30px;border:0;border-radius:6px;cursor:pointer;background:color-mix(in srgb,var(--c) 18%,var(--bg));position:relative;padding:0}
+.ribbon button.done{background:var(--c)}
+.ribbon button.cur{outline:3px solid var(--ink);outline-offset:2px}
+.ribbon button.split{margin-inline-start:10px}
+.rlab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}
+.prog{font-weight:700;color:var(--ink)}
+.tbl{display:grid;gap:10px}
+.trow{position:relative;display:grid;align-items:end;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 12px;background:var(--bg)}
+.trow .tn{grid-column:1/-1;font-size:12px;color:var(--mut);font-weight:700;margin-bottom:-2px}
+.tc span{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.trow>*{min-width:0}
+.tc{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;color:var(--mut);font-weight:600}
+.tc textarea.cell{min-height:44px;font-size:15px;padding:8px 10px}
+.tadd{margin-top:8px;font:inherit;font-size:14px;background:transparent;border:1px dashed var(--c);color:var(--c);border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+.ivbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px 0;font-size:15px}
+.ivbar>b{font-size:14px;color:var(--mut);font-weight:600;margin-inline-end:2px}
+.ivchip{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
+.ivchip button{font:inherit;font-size:14px;background:transparent;color:var(--ink);border:0;min-height:38px;padding:0 14px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ivchip.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.ivchip.on button[data-iv]{font-weight:700;color:var(--c)}
+.ivchip button[data-ivx]{border-inline-start:1px solid var(--line);padding:0 10px;color:var(--mut)}
+.ivadd{font:inherit;font-size:14px;background:transparent;border:1px dashed var(--c);color:var(--c);border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+.view{margin:14px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--mut)}
+.card{margin-top:18px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.bar{height:10px;background:var(--c)}
+.ch{padding:18px 20px 6px}
+.part{font-size:14px;color:var(--c);font-weight:700}
+.ch h2{font-size:clamp(24px,5vw,32px);line-height:1.1;letter-spacing:-.02em;margin:2px 0 6px;font-weight:800}
+.intro{color:var(--mut);margin:0}
+.items{padding:8px 20px 20px;display:grid;gap:18px}
+.q label{font-weight:700;display:block;margin-bottom:6px}
+.q .hint{font-weight:400;color:var(--mut);font-size:14px;display:block}
+textarea{font:inherit;font-size:16px;width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);color:var(--ink);resize:none;overflow:hidden;direction:rtl}
+textarea:focus{outline:2px solid var(--c);border-color:transparent}
+textarea[readonly]{background:transparent}
+.checks{display:grid;gap:2px}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.ck:last-child{border-bottom:0}
+.ck input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--c)}
+.ck.on span{color:var(--mut);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mut) 50%,transparent)}
+.prbtn{font:inherit;font-size:15px;font-weight:700;margin-top:8px;border:1px solid var(--c);color:var(--c);background:transparent;border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+.info{background:var(--panel);border-inline-start:4px solid var(--c);border-radius:10px;padding:10px 14px;font-size:15px}
+.srtbox{border:2px dashed var(--c);border-radius:12px;padding:14px;display:grid;gap:10px}
+.srtbox .upl{font:inherit;font-weight:700;color:var(--c);cursor:pointer;display:inline-flex;align-items:center;min-height:44px}
+.srtbox .upl input{position:absolute;opacity:0;width:1px;height:1px}
+.srtst{font-size:15px;color:var(--mut)}
+.srtpre{font-size:13px;white-space:pre-wrap;max-height:160px;overflow:auto;background:var(--panel);border-radius:8px;padding:8px;direction:rtl}
+.fb{margin-top:8px;background:var(--fb);border-inline-start:4px solid var(--fbl);border-radius:8px;padding:8px 12px;font-size:15px}
+.fb b{font-size:13px;display:block}
+.fb textarea{background:transparent;min-height:56px;border-color:var(--fbl)}
+.grade{margin:0 20px 20px;padding:14px 16px;border-radius:12px;background:var(--panel);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grade b{font-size:15px}
+.grade input{font:inherit;font-size:20px;font-weight:800;width:90px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center}
+.grade .gnote{flex:1 1 100%;min-height:56px;font-size:15px;background:var(--bg)}
+.gnote-r{flex:1 1 100%;font-size:15px;color:var(--ink)}
+.gnum{font-size:26px;font-weight:800;color:var(--c)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bg{border:2px solid transparent;border-radius:12px;padding:0;background:var(--panel);cursor:pointer;overflow:hidden;text-align:start;color:var(--ink);font:inherit}
+.bg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.bg span{display:block;font-size:14px;padding:6px 10px}
+.bg[aria-pressed=true]{border-color:var(--c)}
+.bg[aria-pressed=true] span{font-weight:700}
+.dl{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}
+.dl button{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+.dl .dlall{background:var(--c);color:#fff;border-color:var(--c);font-weight:700}
+.dl button:disabled{opacity:.6;cursor:wait}
+.dlst{font-size:14px;color:var(--mut)}
+.dl .pk{color:var(--c);font-weight:700}
+@media(min-width:1100px){
+  .band{max-width:1360px}
+  .lay{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start;margin-top:22px}
+  .side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-inline-end:4px}
+  .ribbon{display:flex!important;flex-direction:column;gap:4px;margin:0 0 10px}
+  .ribbon button{height:auto;min-height:40px;display:flex;align-items:center;gap:10px;text-align:start;padding:7px 12px;font:inherit;font-size:15px;color:var(--ink);border-inline-start:6px solid var(--c);border-radius:8px;background:color-mix(in srgb,var(--c) 8%,var(--bg))}
+  .ribbon button.done{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+  .ribbon button.done .rt::after{content:' ✓';color:var(--c);font-weight:800}
+  .ribbon button.cur{outline:2px solid var(--ink);outline-offset:1px;font-weight:700}
+  .ribbon button.split{margin-inline-start:0;margin-top:14px}
+  .ribbon .rn{font-size:12px;color:var(--mut);min-width:18px;font-variant-numeric:tabular-nums}
+  .ribbon .rt{display:inline}
+  .rlab{flex-direction:column;gap:2px}
+  .card{margin-top:0}
+}
+.ribbon .rt,.ribbon .rn{display:none}
+@media(min-width:1100px){.ribbon .rt,.ribbon .rn{display:inline}}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.nav button,.ghost{font:inherit;font-size:16px;min-height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.nav .next{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.nav button:disabled{opacity:.35;cursor:default}
+footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ghost{font-size:13px;min-height:34px;padding:0 12px}
+@media(max-width:600px){.ribbon{gap:3px}.ribbon button{height:24px}.ribbon button.split{margin-inline-start:6px}.ch{padding:16px 16px 4px}.items{padding:6px 16px 16px}.grade{margin:0 16px 16px}}
+/* v1.1 */
+.help{display:block;font-weight:400;font-size:15px;line-height:1.55;color:var(--ink);opacity:.82;margin:3px 0 1px}
+.help.blk{margin:0 0 8px}
+.ckbtn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:14px;font:inherit;font-weight:700;font-size:15px;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.ckbtn.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ckbtn #ckprog{font-weight:500;font-variant-numeric:tabular-nums;opacity:.8}
+.cksec{border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.cksec h3{display:flex;justify-content:space-between;gap:10px;margin:2px 0 6px;font-size:17px;font-weight:800}
+.cksec h3 small{font-size:14px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.cksec h3 small.ok{color:#1f9d5b}
+.rklist{display:grid;gap:6px}
+.rkrow{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center}
+.rkrow img{width:72px;height:41px;object-fit:cover;border-radius:6px;background:var(--line)}
+.rkrow button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+</style>
+
+<!-- ===== 2ב. עיצוב: הפקת גמר וידאוקאסט י״ב ===== -->
+<style id="css-yb" media="not all">
+/* VOICE everyday, a shared production folder used on a phone
+   IDEA a broadcast rundown sheet inside a production portfolio of coloured stage cards
+   PICTURE the episode timeline: segments sized by duration against the 15-minute target
+   COLOUR white ground, near-black ink, studio magenta accent, one colour per stage and per segment type
+   TYPE Heebo 800 for titles, Heebo 400/500 for text
+   LAYOUT title + role switch, stage ribbon, one stage card at a time; same order on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121216);--ink:light-dark(#16161a,#f1f1f4);--mut:light-dark(#5d5d68,#a6a6b2);--line:light-dark(#e3e3ea,#2c2c35);--panel:light-dark(#f6f6f9,#1b1b21);--fb:light-dark(#fff6df,#2a2416);--fbl:light-dark(#e9c46a,#7a6528)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;direction:rtl;overflow-x:clip;margin:0}
+.band{padding-block:20px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:860px;margin-inline:auto}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+.ver{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.ribbon{display:grid;gap:4px;margin:22px 0 6px}
+.ribbon button{height:30px;border:0;border-radius:6px;cursor:pointer;background:color-mix(in srgb,var(--c) 18%,var(--bg));padding:0}
+.ribbon button.done{background:var(--c)}
+.ribbon button.cur{outline:3px solid var(--ink);outline-offset:2px}
+.rlab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}
+.prog{font-weight:700;color:var(--ink)}
+.card{margin-top:18px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.bar{height:10px;background:var(--c)}
+.ch{padding:18px 20px 6px}
+.part{font-size:14px;color:var(--c);font-weight:700}
+.ch h2{font-size:clamp(24px,5vw,32px);line-height:1.1;letter-spacing:-.02em;margin:2px 0 6px;font-weight:800}
+.intro{color:var(--mut);margin:0}
+.items{padding:8px 20px 20px;display:grid;gap:18px}
+.q label{font-weight:700;display:block;margin-bottom:6px}
+.q .hint{font-weight:400;color:var(--mut);font-size:14px;display:block}
+.by{font-size:13px;color:var(--mut);margin-top:4px}
+textarea{font:inherit;font-size:16px;width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);color:var(--ink);resize:none;overflow:hidden;direction:rtl}
+textarea:focus,.rd input:focus,.rd select:focus{outline:2px solid var(--c);border-color:transparent}
+textarea[readonly]{background:transparent}
+.checks{display:grid;gap:2px}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.ck:last-child{border-bottom:0}
+.ck input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--c)}
+.ck.on span{color:var(--mut);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mut) 50%,transparent)}
+.skip{background:var(--panel);border-radius:12px;padding:6px 12px;border:0}
+.prbtn{font:inherit;font-size:15px;font-weight:700;margin-top:8px;border:1px solid var(--c);color:var(--c);background:transparent;border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+.info{background:var(--panel);border-inline-start:4px solid var(--c);border-radius:10px;padding:10px 14px;font-size:15px}
+.srtbox{border:2px dashed var(--c);border-radius:12px;padding:14px;display:grid;gap:10px}
+.srtbox .upl{font:inherit;font-weight:700;color:var(--c);cursor:pointer;display:inline-flex;align-items:center;min-height:44px}
+.srtbox .upl input{position:absolute;opacity:0;width:1px;height:1px}
+.srtst{font-size:15px;color:var(--mut)}
+.srtpre{font-size:13px;white-space:pre-wrap;max-height:160px;overflow:auto;background:var(--panel);border-radius:8px;padding:8px;direction:rtl}
+.ivlist{display:grid;gap:14px}
+.ivcard{border:1px solid var(--line);border-inline-start:6px solid var(--t);border-radius:12px;padding:12px}
+.ivhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.ivhead b{color:var(--t)}
+.ivx{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-width:36px;height:36px;cursor:pointer}
+.ivname{font:inherit;font-size:16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:10px}
+.ivadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;color:var(--mut)}
+.ivadd button{font:inherit;font-weight:700;border:1px dashed var(--c);color:var(--c);background:transparent;border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer}
+.fb{margin-top:8px;background:var(--fb);border-inline-start:4px solid var(--fbl);border-radius:8px;padding:8px 12px;font-size:15px}
+.fb b{font-size:13px;display:block}
+.fb textarea{background:transparent;min-height:56px;border-color:var(--fbl)}
+.grade{margin:0 20px 20px;padding:14px 16px;border-radius:12px;background:var(--panel);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grade input{font:inherit;font-size:20px;font-weight:800;width:90px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center}
+.grade .gnote{flex:1 1 100%;min-height:56px;font-size:15px;background:var(--bg)}
+.gnote-r{flex:1 1 100%;font-size:15px;color:var(--ink)}
+.gnum{font-size:26px;font-weight:800;color:var(--c)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bg{border:2px solid transparent;border-radius:12px;padding:0;background:var(--panel);cursor:pointer;overflow:hidden;text-align:start;color:var(--ink);font:inherit}
+.bg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.bg span{display:block;font-size:14px;padding:6px 10px}
+.bg[aria-pressed=true]{border-color:var(--c)}
+.bg[aria-pressed=true] span{font-weight:700}
+.dl{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}
+.dl button{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+.dl .dlall{background:var(--c);color:#fff;border-color:var(--c);font-weight:700}
+.dl button:disabled{opacity:.6;cursor:wait}
+.dlst{font-size:14px;color:var(--mut)}
+.dl .pk{color:var(--c);font-weight:700}
+.tl{display:flex;height:46px;border-radius:10px;overflow:hidden;background:var(--panel);position:relative}
+.tl div{background:var(--t);border-inline-end:2px solid var(--bg);min-width:3px}
+.tlk{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap}
+.tot{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot small{font-size:15px;font-weight:500;color:var(--mut)}
+.st{font-size:15px;font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--t);margin-inline-end:5px}
+.rd{display:grid;gap:8px;margin-top:6px}
+.row{display:grid;grid-template-columns:20px 112px minmax(0,1fr) 72px auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;border-inline-start:6px solid var(--t)}
+.row .n{font-size:13px;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
+.rd input,.rd select{font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.rd .dur{text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+.rb{display:flex;gap:2px}
+.rb button,.add{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-width:36px;height:36px;cursor:pointer;font-size:15px}
+.add{justify-self:start;padding:0 16px;height:44px;font-weight:700}
+@media(min-width:1100px){
+  .band{max-width:1360px}
+  .lay{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start;margin-top:22px}
+  .side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-inline-end:4px}
+  .ribbon{display:flex!important;flex-direction:column;gap:4px;margin:0 0 10px}
+  .ribbon button{height:auto;min-height:40px;display:flex;align-items:center;gap:10px;text-align:start;padding:7px 12px;font:inherit;font-size:15px;color:var(--ink);border-inline-start:6px solid var(--c);border-radius:8px;background:color-mix(in srgb,var(--c) 8%,var(--bg))}
+  .ribbon button.done{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+  .ribbon button.done .rt::after{content:' ✓';color:var(--c);font-weight:800}
+  .ribbon button.cur{outline:2px solid var(--ink);outline-offset:1px;font-weight:700}
+  .ribbon button.split{margin-inline-start:0;margin-top:14px}
+  .ribbon .rn{font-size:12px;color:var(--mut);min-width:18px;font-variant-numeric:tabular-nums}
+  .ribbon .rt{display:inline}
+  .rlab{flex-direction:column;gap:2px}
+  .card{margin-top:0}
+}
+.ribbon .rt,.ribbon .rn{display:none}
+@media(min-width:1100px){.ribbon .rt,.ribbon .rn{display:inline}}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.nav button,.ghost{font:inherit;font-size:16px;min-height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.nav .next{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.nav button:disabled{opacity:.35;cursor:default}
+footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ghost{font-size:13px;min-height:34px;padding:0 12px}
+.up{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px;font-size:14px;color:var(--mut)}
+.up label{font:inherit;font-weight:700;color:var(--ink);border:1px dashed var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+.tbl{display:grid;gap:10px}
+.trow{position:relative;display:grid;align-items:end;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 12px;background:var(--bg)}
+.trow .tn{grid-column:1/-1;font-size:12px;color:var(--mut);font-weight:700;margin-bottom:-2px}
+.tc span{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.trow>*{min-width:0}
+.tc{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;color:var(--mut);font-weight:600}
+.tc textarea.cell{min-height:44px;font-size:15px;padding:8px 10px}
+.tadd{margin-top:8px;font:inherit;font-size:14px;background:transparent;border:1px dashed var(--c);color:var(--c);border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+@media(max-width:600px){.ribbon button{height:24px}.ch{padding:16px 16px 4px}.items{padding:6px 16px 16px}.grade{margin:0 16px 16px}.row{grid-template-columns:20px minmax(0,1fr) 72px}.row .tt{grid-column:2/4;grid-row:2}.row .rb{grid-column:1/4;grid-row:3;justify-content:flex-end}}
+/* v1.1 */
+.help{display:block;font-weight:400;font-size:15px;line-height:1.55;color:var(--ink);opacity:.82;margin:3px 0 1px}
+.help.blk{margin:0 0 8px}
+.ckbtn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:14px;font:inherit;font-weight:700;font-size:15px;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.ckbtn.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ckbtn #ckprog{font-weight:500;font-variant-numeric:tabular-nums;opacity:.8}
+.cksec{border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.cksec h3{display:flex;justify-content:space-between;gap:10px;margin:2px 0 6px;font-size:17px;font-weight:800}
+.cksec h3 small{font-size:14px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.cksec h3 small.ok{color:#1f9d5b}
+.rklist{display:grid;gap:6px}
+.rkrow{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center}
+.rkrow img{width:72px;height:41px;object-fit:cover;border-radius:6px;background:var(--line)}
+.rkrow button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.view{margin:14px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--mut)}
+</style>
+</head>
+<body>
+
+<!-- ===== 3. מסך הפתיחה ===== -->
+<main class="pick" id="pick">
+  <h1>תיק הפקה – וידאוקאסט</h1>
+  <div id="pickBody"><p class="lead">טוען…</p></div>
+</main>
+<template id="optsTpl">
+<button class="opt" data-app="ya" style="--c:#e0237a">
+      <i></i><div>
+        <small>שכבת י״א</small>
+        <b>פרויקטון וידאוקאסט</b>
+        <p>רביעייה עם נושא-על משותף. כל זוג מפיק פרק אולפן משלו: תחקיר, שאלות, צילום, עריכה וכתוביות.</p>
+        <span>כניסה לתיק ←</span>
+      </div>
+    </button>
+    <button class="opt" data-app="yb" style="--c:#7b3fe4">
+      <i></i><div>
+        <small>שכבת י״ב</small>
+        <b>הפקת גמר וידאוקאסט</b>
+        <p>כל זוג ברביעייה מפיק פרק חוץ, ואז כל הרביעייה מרכיבה מגזין אחד: תסריט, קטעי קישור, עריכה, כתוביות ושפה גרפית משותפת.</p>
+        <span>כניסה לתיק ←</span>
+      </div>
+    </button>
+</template>
+
+<!-- תבנית: י״א -->
+<template id="tpl-ya">
+<div class="band">
+  <header>
+    <div>
+      <h1>פרויקטון וידאוקאסט י״א <span class="ver">v1.4.0</span></h1>
+      <p class="sub" id="pairLine"></p>
+    </div>
+    <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
+  </header>
+
+  <div class="lay"><aside class="side">
+  <div class="ribbon" id="ribbon" aria-label="שלבי ההפקה"></div>
+  <div class="rlab"><span>משותף לרביעייה</span><span class="prog" id="prog"></span><span>פרק האולפן של הזוג</span></div>
+  <button class="ckbtn" id="ckbtn"><span>✓ צ׳קליסט הפקה</span><span id="ckprog"></span></button>
+  <div class="view" id="viewSel" hidden></div>
+  </aside><div class="main">
+
+  <article class="card" id="card"></article>
+
+  <div class="nav">
+    <button id="prev">הקודם</button>
+    <button id="next" class="next">הבא</button>
+  </div>
+  </div></div>
+
+  <footer>
+    <span id="footNote">שמירה במכשיר בלבד · השמות והתשובות הם דוגמה</span>
+    <span class="fbtns"><button class="ghost" data-switch="1">החלפת גרסה</button><button class="ghost" id="reset">איפוס הדוגמה</button></span>
+  </footer>
+</div>
+</template>
+
+<!-- תבנית: י״ב -->
+<template id="tpl-yb">
+<div class="band">
+  <header>
+    <div>
+      <h1>הפקת גמר וידאוקאסט י״ב <span class="ver">v1.4.0</span></h1>
+      <p class="sub" id="pairLine"></p>
+    </div>
+    <div class="seg" id="roles" role="group" aria-label="מי משתמש"></div>
+  </header>
+
+  <div class="lay"><aside class="side">
+  <div class="ribbon" id="ribbon" aria-label="שלבי ההפקה"></div>
+  <div class="rlab"><span>חלק משותף לרביעייה, וחלק לכל זוג</span><span class="prog" id="prog"></span></div>
+  <div class="view" id="viewSel" hidden></div>
+  <button class="ckbtn" id="ckbtn"><span>✓ צ׳קליסט הפקה</span><span id="ckprog"></span></button>
+  </aside><div class="main">
+
+  <article class="card" id="card"></article>
+
+  <div class="nav">
+    <button id="prev">הקודם</button>
+    <button id="next" class="next">הבא</button>
+  </div>
+  </div></div>
+
+  <footer>
+    <span id="footNote">שמירה במכשיר בלבד · השמות והתשובות הם דוגמה</span>
+    <span class="fbtns"><button class="ghost" data-switch="1">החלפת גרסה</button><button class="ghost" id="reset">איפוס הדוגמה</button></span>
+  </footer>
+</div>
+</template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<!-- ===== 4א. קוד: פרויקטון וידאוקאסט י״א ===== -->
+<script>
+function APP_YA(){
+const STU=(window.VC_CTX&&VC_CTX.names)||{s1:'נועה',s2:'איתי',s3:'מאיה',s4:'יונתן'};
+const PAIROF={s1:'pA',s2:'pA',s3:'pB',s4:'pB'};
+const PAIR={pA:STU.s1+' ו'+STU.s2,pB:STU.s3+' ו'+STU.s4};
+const PNAME={pA:'זוג א׳',pB:'זוג ב׳'};
+const COL=['#e0237a','#7b3fe4','#1769e0','#0a9396','#2a9d4b','#c77d02','#e85d04','#d62828','#9b2fae','#3a56d4','#00838f','#5f7d1b','#b5179e','#6a4c93','#2b9348'];
+const BGS=['קיר עץ וטלוויזיה ירוקה','אבן ירושלמית וטלוויזיה ירוקה','קיר ספרייה','בית קפה: לבנים, נורות וגיר','אולפן רדיו: עץ, תקליטים ורמקולים','כחול וטלוויזיה עם מסך ירוק','סקנדינבי וטבעת אור','מיקרופון, ON AIR ופס קול','חלון לים ולעיר','טלוויזיה עם מסך ירוק'];
+const T=(id,label,hint)=>({t:'text',id,label,hint}),C=(id,label)=>({t:'check',id,label});
+/* טבלאות (v-tbl): שורות שהתלמיד ממלא, נשמרות כ-JSON. העמודה הראשונה יכולה להגיע ממולאת מראש */
+const TB=(id,label,cols,init,hint)=>({t:'tbl',id,label,cols,init:Array.isArray(init)?init:Array(init||1).fill(''),hint});
+const TBL={};
+function tblRows(key,it){let r=null;try{r=JSON.parse(S.a[key]||'null')}catch(e){r=null}
+  if(!Array.isArray(r))r=it.init.map(v=>[v,...Array(it.cols.length-1).fill('')]);
+  return r.map(x=>it.cols.map((_,i)=>String((x||[])[i]??'')))}
+function tblDone(key,it){return tblRows(key,it).some((r,ri)=>r.some((v,ci)=>v.trim()&&!(ci===0&&v===(it.init[ri]||'')&&ri<it.init.length)))}
+function tblHTML(key,it,ro,fbBox){TBL[key]=it;const rows=tblRows(key,it);
+  return `<div class="q"><label>${esc(lab(it))}${hintH(it)}</label><div class="tbl">${rows.map((r,ri)=>`<div class="trow">${rows.length>1?`<span class="tn">שורה ${ri+1}</span>`:''}${it.cols.map((c,ci)=>`<div class="tc"><span>${esc(c)}</span><textarea class="cell" aria-label="${esc(c)} ${ri+1}" data-tb="${key}" data-r="${ri}" data-cc="${ci}" ${ro?'readonly':''}>${esc(r[ci])}</textarea></div>`).join('')}</div>`).join('')}</div>${ro?'':`<button class="tadd" data-tadd="${key}">+ שורה</button>`}${fbBox||''}</div>`}
+function tblInput(t){const key=t.dataset.tb,it=TBL[key];if(!it)return;const rows=tblRows(key,it);rows[+t.dataset.r][+t.dataset.cc]=t.value;S.a[key]=JSON.stringify(rows);grow(t)}
+function tblAdd(key){const it=TBL[key];if(!it)return;const rows=tblRows(key,it);rows.push(it.cols.map(()=>''));S.a[key]=JSON.stringify(rows)}
+
+const RK='<b>רקעים להורדה</b><p style="margin:4px 0 8px">בכל סט יש MS למראיין, MS למרואיין וטו-שוט עם מסך ירוק. מורידים את הסט שבחרתם כקובץ ZIP.</p><div class="rklist">'+BGS.map((n,i)=>{const id='BG'+String(i+1).padStart(2,'0');return `<div class="rkrow"><img src="rekaim/${id}/thumb.jpg" alt="" loading="lazy"><span>${id.slice(2)} · ${n}</span><button class="dlall" data-zip="${id}">הורדה (ZIP)</button></div>`}).join('')+'</div><span class="dlst" id="dlst" aria-live="polite"></span>';
+const STAGES=[
+ {id:'nose',part:'shared',title:'נושא-על',intro:'כל הרביעייה מגדירה יחד את נושא-העל ואת הזווית עליו. בי״ב כל התוצרים יתחברו לפרק אחד גדול סביב הנושא הזה.',items:[T('nose','מהו נושא-העל שלכם? (במשפט אחד)'),T('pirut','פירוט קצר','מה בדיוק אתם רוצים לבדוק בנושא'),T('zavit','מה הזווית שלכם על הנושא, ולמה הוא מעניין?','מה הצופה יבין או ירגיש בסוף שני הראיונות')]},
+ {id:'tahkirnose',part:'shared',title:'תחקיר מעמיק על הנושא',intro:'לפני שבוחרים מרואיינים: מה כבר נאמר על הנושא, ובאיזה הקשר.',items:[{t:'info',id:'i1',html:'<b>סיקור תקשורתי במדיה המסורתית:</b> שתי כתבות, ידיעות או תוכניות על הנושא.'},T('m1','מקור 1: כותרת וגוף התקשורת'),T('m1link','קישור למקור 1'),T('m1sikum','מקור 1: סיכום עיקרי הדברים'),T('m1ishi','מקור 1: הערות והתחברות אישית'),T('m2','מקור 2: כותרת וגוף התקשורת'),T('m2link','קישור למקור 2'),T('m2sikum','מקור 2: סיכום עיקרי הדברים'),T('m2ishi','מקור 2: הערות והתחברות אישית'),{t:'info',id:'i2',html:'<b>הקשרים רחבים:</b> חברתי, היסטורי, תרבותי וכלכלי.'},T('avar','מתי בעבר הנושא הזה עלה לכותרות?','אירועים היסטוריים, תקופות, מדינות'),T('migzarim','האם יש הבדלים בין מגזרים או קבוצות בחברה?','כלכליים, אתניים, דתיים, מגדריים'),T('tarbut','מה מקומו של הנושא בתרבות הישראלית?','איך הנושא בא לידי ביטוי בחברה הישראלית')]},
+ {id:'meruayanim',part:'personal',title:'תת-נושא ובחירת מרואיין',intro:'כל זוג ברביעייה בוחר תת-נושא ומרואיין משלו בתוך נושא-העל, ומפיק עליו פרק אולפן.',items:[T('tatnose','תת-הנושא שבחרנו'),T('dilema','הדילמה המרכזית','ביקורתית, חברתית או ערכית'),T('ishi','החיבור האישי שלנו לנושא'),T('mi','מי המרואיין/ת שלנו?','שם'),T('tafkid','תפקיד, ולמה בחרנו דווקא אותו/ה?'),T('kesher','איך הוא/היא קשור/ה לנושא-העל?'),TB('nosafim','מרואיינים נוספים שבדקתי',['שם','תפקיד, ולמה דווקא הוא/היא','תחקיר: מה מצאתי'],1,'מרואיינים אפשריים נוספים. אם תראיינו גם אותם, מוסיפים ראיון בפס הראיונות')]},
+ {id:'teum',part:'personal',title:'תיאום ולוח זמנים',intro:'הזוג מתאם את יום הצילום באולפן ומחלק ביניהם את התפקידים: מראיין, צלם ומיקסר. אפשר להיעזר בזוג השני ברביעייה.',items:[T('moad','מועד הצילום באולפן','תאריך ושעה'),TB('yom','ביצוע יום הצילום',['תאריך','מקום','ציוד נדרש','משימות'],1),TB('tafkidim','חלוקת תפקידים',['תפקיד','שם','הערות'],['מראיין/ת','צלם/ת מצלמה 1 (מראיין)','צלם/ת מצלמה 2 (מרואיין)','מיקסר וסאונד']),C('c1','המרואיין/ת אישר/ה את המועד'),C('c2','האולפן הוזמן'),C('c3','סיכמנו מי מראיין, מי מפעיל מצלמות ומי במיקסר')]},
+ {id:'tahkir',part:'personal',title:'תחקיר (Research)',intro:'אוספים מידע על המרואיין לפני שכותבים שאלות.',items:[T('mi','מי המרואיין/ת?','רקע, תפקיד, ביוגרפיה קצרה'),T('sipur','מה הסיפור המיוחד שלו/ה?','מה הוא יכול לתת שאחרים לא'),T('mekorot','מקורות המידע')]},
+ {id:'sheelot',part:'personal',title:'שאלות לראיון',intro:'שאלות פתוחות, לפי הסדר: חימום, ליבה וסיום.',items:[T('omek','שאלות עומק','לפחות 5 שאלות פתוחות שמזמינות סיפור אישי, עמדה או ניתוח'),T('him','שאלות חימום'),T('liba','שאלות ליבה'),T('siyum','שאלות סיום'),T('hova','3 השאלות שחובה לשאול')]},
+ {id:'hachana',part:'personal',title:'הכנה ליום הצילום',intro:'מה צריך להיות מוכן לפני שנכנסים לאולפן.',items:[C('c1','הנחיתי את המרואיין לא להגיע בבגדים ירוקים או מבריקים'),C('c2','כיוון מבט (Eyeline): המראיין מסתכל ימינה, המרואיין שמאלה'),C('c3','ציוד: מצלמות, סוללות טעונות, כרטיסי זיכרון ריקים, חצובות, מיקרופונים, מיקסר, כבלים')]},
+ {id:'tzilum',part:'personal',title:'צילום באולפן',intro:'מסך ירוק ושתי מצלמות. מסמנים וי על כל צעד.',items:[C('c1','הצבת שתי מצלמות: MS על המראיין ו-MS על המרואיין'),C('c2','אותה רזולוציה וקצב פריימים (Frame Rate) בשתי המצלמות: 25fps'),C('c3','ISO נמוך ככל האפשר (Native ISO)'),C('c4','צמצם (Aperture): בערך f/4'),C('c5','מהירות תריס (Shutter Speed): 1/50'),C('c6','איזון לבן (White Balance) ידני, אותו קלווין בשתי המצלמות'),C('c7','פוקוס ידני (Manual Focus) על עיני המשתתפים'),C('c8','בדיקת איכות ועוצמת הקול במיקסר'),C('c9','הפעלת הקלטה בשתי המצלמות ובמיקסר'),T('heorot','סיכום שלב ההקלטה (רפלקציה של הזוג)','מה עבד, מה לא, ומה אעשה אחרת')]},
+ {id:'havara',part:'personal',title:'העברת חומרים',intro:'מסדרים את החומרים לפני שפותחים פרמייר.',items:[C('c1','תיקייה בשם הפרויקט'),C('c2','בתוכה תיקיית ראיון, ובה שלוש תיקיות: וידאו מראיין, וידאו מרואיין, סאונד'),C('c3','כל הקבצים הועברו וגובו')]},
+ {id:'sequences',part:'personal',title:'עריכה: סיקוונסים ו-Ultra Key',intro:'פרמייר (Premiere Pro).',items:[C('c1','פתיחת שלושה סיקוונסים: מראיין, מרואיין, טו-שוט'),C('c2','סיקוונס מראיין: וידאו המראיין + סאונד המיקסר, וסנכרון (Synchronize)'),C('c3','סיקוונס מרואיין: וידאו המרואיין + סאונד המיקסר, וסנכרון'),C('c4','Ultra Key על הווידאו בשני הסיקוונסים')]},
+ {id:'reka',part:'personal',title:'רקע וירטואלי (Virtual Background) וטו-שוט',intro:'בוחרים סט רקע. בכל סט: MS למראיין, MS למרואיין, וטו-שוט (Two-Shot) עם חלונות ירוקים ל-Ultra Key.',items:[{t:'info',id:'rk',html:RK},T('bg','איזה סט רקע בחרתם?'),T('lama','למה בחרתם ברקע הזה, ואיך הוא מתאים לנושא-העל?'),C('c1','תמונת הרקע מתחת לווידאו בסיקוונס המראיין ובסיקוונס המרואיין'),C('c2','סיקוונס טו-שוט: גוררים את שני הסיקוונסים, משנים גודל ומיקום, ומניחים מתחת לתמונת הטו-שוט'),C('c3','סאונד בטו-שוט רק מאחד הסיקוונסים')]},
+ {id:'mc',part:'personal',title:'מולטיקאמרה (Multi-Camera)',intro:'עריכת הראיון משלוש הזוויות.',items:[C('c1','סיקוונס עריכה: טו-שוט, מראיין ומרואיין זה מעל זה'),C('c2','סימון שכבות הווידאו בלבד, ו-Nest'),C('c3','קליק ימני ← Multi-Camera ← Enable'),C('c4','תצוגת Multi-Camera במוניטור Program'),C('c5','עריכה גסה (Rough Cut): הוצאת חלקים מיותרים'),C('c8','קיצור הראיון לכ-5 דקות'),C('c6','מעברי זוויות עם 1, 2, 3'),C('c7','ליטוש עם Rolling Edit (N)'),TB('tasrit','תסריט עריכה',['חלק','ויזואל','אודיו'],['פתיח','גוף הראיון','סגיר'],'מה רואים ומה שומעים בכל חלק')]},
+ {id:'intro',part:'personal',title:'פתיח וסגיר (Intro / Outro)',intro:'אחרי שהמולטיקאמרה של הראיון גמורה: כותבים ומקליטים את הפתיח והסגיר.',items:[T('patiah','תסריט הפתיח'),T('sagir','תסריט הסגיר'),C('c1','הקלטת הפתיח'),C('c2','הקלטת הסגיר')]},
+ {id:'gimur',part:'personal',title:'גימור',intro:'אחרי המולטיקאמרה והקלטת הפתיח והסגיר.',items:[C('c1','חיבור פתיח וסגיר'),C('c2','כתוביות שם (Lower Third)'),C('c3','איזון סאונד (Audio Mix)')]},
+ {id:'kotarot',part:'personal',title:'כתוביות (Captions)',intro:'אחרי שהעריכה גמורה: מתמללים את הפרק הסופי, ולא את הראיונות, כי רק כך נקודות הזמן מדויקות.',items:[{t:'info',id:'info',html:'<b>בפרמייר אין תמלול אוטומטי לעברית.</b> מתמללים את הסאונד של הפרק הגמור בכלי תמלול, ומדביקים כאן את קובץ ה-SRT עם כל הכתוביות ונקודות הזמן. בפרמייר מתקנים רק את המילים שהתמלול טעה בהן.'},{t:'srt',id:'srt'},C('k1','ייצוא סאונד של הפרק הערוך (MP3) לתמלול'),C('k2','ייבוא קובץ ה-SRT לפרמייר (File ← Import) וגרירה לטיימליין'),C('k3','בדיקה ותיקון של כל הכתוביות בחלון Captions'),C('k4','כל כתובית: עד שתי שורות, כ-40 תווים בשורה'),C('k5','כל כתובית על המסך בין שנייה וחצי לשש שניות'),C('k6','חיתוך שורה במקום טבעי במשפט, לא באמצע צירוף'),C('k7','סימני הפיסוק בצד הנכון של השורה'),C('k8','עיצוב אחיד שנשמר כ-Style: פונט עברי קריא, לבן על רקע שחור שקוף-למחצה'),T('heorot','מילים ושמות שהיה צריך לתקן','שמות, מונחים ומילים שהתמלול טעה בהן')]},
+ {id:'hagasha',part:'personal',title:'ייצוא והגשה',intro:'הפרק הסופי, עם הכתוביות.',items:[C('c1','ייצוא (Export) של הפרק עם הכתוביות'),T('link','קישור לסרטון הסופי'),T('refl','רפלקציה','מה למדתי, מה הייתי עושה אחרת')]}
+];
+STAGES.forEach((s,i)=>s.c=COL[i%COL.length]);
+/* v1.1 – הסבר לכל סעיף, והצ'קבוקסים עוברים לעמוד הצ'קליסט */
+const HELP={"nose:nose": "כתבו במשפט אחד על מה הפרויקט שלכם. בחרו נושא רחב שאפשר לדבר עליו עם כמה אנשים שונים, למשל \"אנשים שבחרו בדרך לא שגרתית\".", "nose:pirut": "הסבירו בשניים-שלושה משפטים מה מעניין אתכם בנושא, ומה אתם רוצים לגלות עליו.", "nose:zavit": "הזווית היא נקודת המבט שלכם על הנושא. כתבו מה מיוחד בדרך שבה אתם מסתכלים עליו, ולמה צופה ירצה לראות את הפרויקט.", "tahkirnose:m1": "מצאו כתבה, ידיעה או תוכנית (בטלוויזיה, בעיתון, ברדיו או באתר חדשות) שעסקה בנושא. כתבו את הכותרת ואת שם כלי התקשורת, למשל \"כאן 11\".", "tahkirnose:m1link": "הדביקו כאן את הקישור למקור הראשון, כדי שאפשר יהיה לפתוח אותו.", "tahkirnose:m1sikum": "כתבו בכמה משפטים מה נאמר במקור: מה קרה, מי מדבר ומה המסקנה.", "tahkirnose:m1ishi": "מה חשבתם על המקור? כתבו מה הפתיע אתכם, במה אתם מסכימים ובמה לא, ואיך זה קשור לפרויקט שלכם.", "tahkirnose:m2": "מצאו מקור שני, רצוי מכלי תקשורת אחר מהמקור הראשון. כתבו את הכותרת ואת שם כלי התקשורת.", "tahkirnose:m2link": "הדביקו כאן את הקישור למקור השני.", "tahkirnose:m2sikum": "כתבו בכמה משפטים מה נאמר במקור השני: מה קרה, מי מדבר ומה המסקנה.", "tahkirnose:m2ishi": "מה חשבתם על המקור השני? האם הוא אומר משהו שונה מהמקור הראשון? כתבו את דעתכם.", "tahkirnose:avar": "בדקו אם הנושא עלה בעבר בחדשות או בהיסטוריה. כתבו מתי, איפה ומה קרה.", "tahkirnose:migzarim": "חשבו אם הנושא נראה אחרת אצל קבוצות שונות בחברה, למשל דתיים וחילונים, נשים וגברים, עשירים ועניים. כתבו מה ההבדלים.", "tahkirnose:tarbut": "איפה פוגשים את הנושא בישראל? בשירים, בסדרות, ברשתות החברתיות או בשיחות בבית? תנו דוגמה אחת או שתיים.", "meruayanim:tatnose": "בחרו חלק קטן ומדויק מתוך נושא-העל, שעליו יהיה הראיון שלכם. למשל, אם נושא-העל הוא \"דרך לא שגרתית\", תת-נושא יכול להיות \"לעזוב קריירה בגיל מבוגר\".", "meruayanim:dilema": "דילמה היא שאלה שאין לה תשובה אחת נכונה. כתבו את השאלה הקשה שעומדת במרכז תת-הנושא, למשל \"האם כדאי לוותר על ביטחון כלכלי בשביל חלום?\".", "meruayanim:ishi": "למה הנושא חשוב לכם? כתבו אם הוא קשור למשהו שקרה לכם, למישהו שאתם מכירים או לשאלה שמעסיקה אתכם.", "meruayanim:mi": "כתבו את השם המלא של האדם שתראיינו.", "meruayanim:tafkid": "כתבו מה המרואיין עושה (עבודה, תפקיד, ניסיון), והסבירו למה דווקא הוא האדם הנכון לדבר על תת-הנושא.", "meruayanim:kesher": "הסבירו בשניים-שלושה משפטים איך הסיפור של המרואיין מתחבר לנושא-העל של הרביעייה.", "meruayanim:nosafim": "כתבו כאן אנשים נוספים שחשבתם לראיין. לכל אחד: שם, מה הוא עושה ולמה הוא מתאים, ומה מצאתם עליו בחיפוש.", "teum:moad": "כתבו את התאריך והשעה שבהם המרואיין מגיע לאולפן. בדקו שהאולפן פנוי בזמן הזה.", "teum:yom": "מלאו את פרטי יום הצילום: מתי, איפה, איזה ציוד צריך להביא ומה כל אחד צריך לעשות.", "teum:tafkidim": "כתבו מי עושה מה בזמן הראיון: מי מראיין, מי מפעיל את המצלמות ומי אחראי על הסאונד במיקסר. אם הזוג השני ברביעייה עוזר בצילום, כתבו גם את התפקידים שלהם.", "tahkir:mi": "כתבו מה אתם יודעים על המרואיין: גיל, מקצוע, איפה גדל ומה עשה בחייו. ככל שתדעו יותר, השאלות יהיו טובות יותר.", "tahkir:sipur": "מה המרואיין יכול לספר שאף אחד אחר לא יכול? כתבו את הסיפור או החוויה שבגללם בחרתם בו.", "tahkir:mekorot": "מאיפה הבאתם את המידע? כתבו קישורים לכתבות, לאתרים או לרשתות חברתיות. אם דיברתם עם מישהו שמכיר את המרואיין, כתבו גם את זה.", "sheelot:omek": "שאלות עומק הן שאלות שאי אפשר לענות עליהן ב\"כן\" או \"לא\". כתבו לפחות 5 שאלות שמתחילות במילים כמו \"איך\", \"למה\", \"ספר/י על\" או \"מה הרגשת כש...\".", "sheelot:him": "שאלות קלות לתחילת הראיון, כדי שהמרואיין יירגע ויתרגל למצלמה. למשל: \"ספר/י לנו קצת על עצמך\".", "sheelot:liba": "השאלות החשובות ביותר, שעוסקות ישירות בתת-הנושא ובדילמה. כאן נמצא עיקר הראיון.", "sheelot:siyum": "שאלות שמסכמות את הראיון. למשל: \"מה היית אומר/ת לבני נוער?\" או \"מה למדת מכל זה?\".", "sheelot:hova": "מתוך כל השאלות, בחרו 3 שתשאלו בכל מקרה, גם אם ייגמר הזמן, וכתבו אותן כאן.", "tzilum:heorot": "אחרי ההקלטה, כתבו מה הלך טוב, מה היה קשה ומה תעשו אחרת בפעם הבאה. אפשר לכתוב על הציוד, על השאלות ועל העבודה בזוג.", "reka:bg": "כתבו איזה סט רקע בחרתם, עם המספר והשם, למשל \"03 · קיר ספרייה\". את הקבצים מורידים מהרשימה שלמעלה.", "reka:lama": "הסבירו למה הרקע מתאים לראיון שלכם: מה הוא אומר על הנושא או על המרואיין, ואיזו אווירה הוא יוצר.", "mc:tasrit": "חלקו את הראיון הערוך לחלקים לפי הסדר: פתיח, גוף הראיון וסגיר. בכל שורה כתבו מה רואים על המסך (ויזואל) ומה שומעים (אודיו).", "intro:patiah": "כתבו מה תגידו בתחילת הסרטון: מי אתם, על מה הראיון ומי המרואיין. הפתיח קצר, בערך 20 עד 40 שניות.", "intro:sagir": "כתבו מה תגידו בסוף הסרטון: משפט שמסכם את מה ששמענו, ותודה למרואיין ולצופים.", "kotarot:srt": "תמללו את הסאונד של הפרק הגמור בכלי תמלול שמוציא קובץ SRT. פתחו את הקובץ, העתיקו את כל התוכן שלו והדביקו כאן. אחר כך אפשר להוריד אותו בכפתור שיופיע.", "kotarot:heorot": "כתבו אילו מילים, שמות או מונחים כלי התמלול טעה בהם ותיקנתם בפרמייר.", "hagasha:link": "העלו את הסרטון הסופי (למשל ליוטיוב או לגוגל דרייב) והדביקו כאן את הקישור. בדקו שהקישור נפתח גם למי שלא מחובר לחשבון שלכם.", "hagasha:refl": "כתבו כמה משפטים על כל התהליך: מה למדתם, ממה אתם גאים, מה היה קשה ומה הייתם עושים אחרת."};
+STAGES.forEach(st=>st.items.forEach(it=>{const h=HELP[st.id+':'+it.id];if(h)it.help=h}));
+const ALLST=STAGES.slice();
+ALLST.forEach(st=>{st.checks=st.items.filter(it=>it.t==='check');st.items=st.items.filter(it=>it.t!=='check')});
+for(let i=STAGES.length-1;i>=0;i--)if(!STAGES[i].items.length)STAGES.splice(i,1);
+let CK=false;
+const hintH=it=>(it.help?`<span class="help">${esc(it.help)}</span>`:'')+(it.hint?`<span class="hint">${esc(it.hint)}</span>`:'');
+const helpBlk=it=>it.help&&!['text','tbl'].includes(it.t)?`<p class="help blk">${esc(it.help)}</p>`:'';
+
+const KEY='vc-ya-4-v1';
+const SAMPLE=()=>({a:{'shared:nose:nose':'אנשים שבחרו בדרך לא שגרתית','shared:nose:zavit':'מה גורם לאדם לעזוב את הבטוח וללכת אחרי משהו שאף אחד לא האמין בו','pA:meruayanim:mi':'דנה, שפית שעזבה הייטק ופתחה מסעדה בגליל','pA:teum:moad':'יום ג׳ 15.12, 10:00','pA:reka:bg':'BG01','pA:tahkir:mi':'דנה, בת 38, עבדה 10 שנים כמפתחת. לפני 3 שנים פתחה מסעדה בכפר ורדים.'},c:{'pA:teum:c1':true,'pA:teum:c3':true},fb:{'shared:nose:zavit':'זווית טובה. נסו לחדד במשפט אחד מה השאלה המרכזית.'},g:{'shared:nose':92}});
+const EMPTY=()=>({a:{},c:{},fb:{},g:{},gn:{},ivs:{},ivCur:{}});
+let S;if(window.VC_CTX){S=Object.assign(EMPTY(),VC_CTX.data||{});VC_CTX.attach(S)}else try{S=JSON.parse(localStorage.getItem(KEY))||SAMPLE()}catch(e){S=SAMPLE()}
+const save=()=>{if(window.VC_CTX){stampProg();VC_CTX.save(S);return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let role=window.VC_CTX?VC_CTX.role:'s1',viewing=role==='teacher'?'pA':PAIROF[role],cur=0;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const person=()=>role==='teacher'?viewing:PAIROF[role];
+/* v0.6.0 – כמה ראיונות לתלמיד. הראיון הראשון נשמר במפתח הישן (s1), הבאים ב-s1~r2 וכו׳ */
+const ivList=p=>{S.ivs=S.ivs||{};if(!Array.isArray(S.ivs[p])||!S.ivs[p].length)S.ivs[p]=[{id:'r1'}];return S.ivs[p]};
+const ivCurOf=p=>{S.ivCur=S.ivCur||{};const L=ivList(p);return L.find(x=>x.id===S.ivCur[p])||L[0]};
+const ownerOf=(p,iv)=>iv.id==='r1'?p:p+'~'+iv.id;
+const ivName=(p,iv,i)=>{const n=(S.a[ownerOf(p,iv)+':meruayanim:mi']||'').trim().split('\n')[0].split(/[,،.]/)[0].slice(0,28);return `ראיון ${i+1}`+(n?' · '+n:'')};
+const owner=st=>st.part==='shared'?'shared':ownerOf(person(),ivCurOf(person()));
+const k=(st,it)=>`${owner(st)}:${st.id}:${it.id}`;
+const lab=it=>typeof it.label==='function'?it.label():it.label;
+const done=st=>st.items.every(it=>(it.t==='info'||it.t==='srt')?true:it.t==='tbl'?tblDone(k(st,it),it):it.t==='text'?(S.a[k(st,it)]||'').trim():it.t==='check'?S.c[k(st,it)]:!!S.a[k(st,it)]);
+const $=id=>document.getElementById(id);
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
+const SL=()=>Object.keys(PAIR);
+const teamTxt=()=>{const n=SL().map(x=>PAIR[x]);return n.length>2?n.slice(0,-1).join(', ')+' ו'+n[n.length-1]:n.join(' ו')};
+function roles(){
+  const R=(window.VC_CTX?[[role,role==='teacher'?'מורה':STU[role]]]:[...Object.keys(STU).map(x=>[x,STU[x]]),['teacher','מורה']]);
+  $('roles').innerHTML=R.map(([v,n])=>`<button data-r="${v}" aria-pressed="${role===v}">${esc(n)}</button>`).join('');
+  $('pairLine').textContent=`פרויקטון י״א · `+`הרביעייה: ${Object.values(STU).join(', ')} · ${Object.keys(PAIR).map(p=>PNAME[p]+': '+PAIR[p]).join(' · ')}`;
+  const vs=$('viewSel');vs.hidden=role!=='teacher';
+  if(role==='teacher')vs.innerHTML=`החלק של: <div class="seg">${Object.keys(PAIR).map(v=>`<button data-v="${v}" aria-pressed="${viewing===v}">${esc(PNAME[v]+' · '+PAIR[v])}</button>`).join('')}</div>`;
+}
+function ribbon(){
+  $('ribbon').style.setProperty('--n',STAGES.length);
+  const n=STAGES.filter(done).length;
+  $('ribbon').innerHTML=STAGES.map((s,i)=>`<button style="--c:${s.c}" class="${done(s)?'done':''} ${i===cur&&!CK?'cur':''} ${i>0&&STAGES[i-1].part!==s.part?'split':''}" data-i="${i}" aria-label="${esc(s.title)}" title="${esc(s.title)}"><span class="rn">${i+1}</span><span class="rt">${esc(s.title)}</span></button>`).join('');
+  $('prog').textContent=`${n} מתוך ${STAGES.length} שלבים הושלמו`;
+  const cb=$('ckbtn');if(cb){const [a,n]=ckCount();cb.classList.toggle('cur',CK);$('ckprog').textContent=`${a} / ${n}`}
+}
+
+let dlApi=null;
+(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catch(e){dlApi=null}})();
+const DLF=id=>[`${id}-MS-meraayen.jpg`,`${id}-MS-meruayan.jpg`,`${id}-two-shot.png`];
+function dlHTML(id,labels){
+  const f=DLF(id);
+  return `<div class="dl"><b>הורדה של ${id}:</b><button class="dlall" data-zip="${id}">הורדת הסט המלא (ZIP)</button>${f.map((n,i)=>`<button data-file="rekaim/${id}/${n}">${esc(labels[i])}</button>`).join('')}<span class="dlst" id="dlst" aria-live="polite"></span></div>`;
+}
+async function giveFile(name,blob){
+  if(dlApi){await dlApi.save({filename:name,data:blob});return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+const getBlob=async p=>{const r=await fetch(p);if(!r.ok)throw new Error('fetch');return r.blob()};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-zip],[data-file]');if(!b)return;
+  const st=document.getElementById('dlst');const say=t=>{if(st)st.textContent=t};
+  b.disabled=true;
+  try{
+    if(b.dataset.zip){
+      const id=b.dataset.zip;say('מכין את הקובץ…');
+      if(!window.JSZip)throw new Error('nozip');
+      const z=new JSZip(),dir=z.folder(id);
+      for(const n of DLF(id))dir.file(n,await getBlob(`rekaim/${id}/${n}`));
+      await giveFile(`${id}-rekaim-videocast.zip`,await z.generateAsync({type:'blob'}));
+    }else{const p=b.dataset.file;await giveFile(p.split('/').pop(),await getBlob(p))}
+    say('');
+  }catch(err){say(err?.code==='declined'?'':'ההורדה לא הצליחה. אפשר לנסות שוב.')}
+  finally{b.disabled=false}
+});
+
+function itemHTML(st,it){
+  const key=k(st,it),T=role==='teacher',fb=S.fb[key];
+  const fbBox=it.t==='text'?(T?`<div class="fb"><b>משוב המורה</b><textarea data-fb="${key}" placeholder="משוב לתיבה הזו">${esc(fb)}</textarea></div>`:(fb?`<div class="fb"><b>משוב המורה</b>${esc(fb)}</div>`:'')):'';
+  if(it.t==='text')return `<div class="q"><label for="${key}">${esc(lab(it))}${hintH(it)}</label><textarea id="${key}" data-a="${key}" ${T?'readonly':''}>${esc(S.a[key])}</textarea>${fbBox}</div>`;
+  if(it.t==='srt'){const v=S.a[key]||'';if(T)return v?`<div class="srtbox"><span class="srtst">התלמיד הפיק קובץ כתוביות.</span><div class="srtpre">${esc(v.slice(0,1200))}</div></div>`:'';
+    return `<div class="srtbox"><label for="${key}">הדבקת קובץ הכתוביות (SRT)</label><textarea id="${key}" data-a="${key}" dir="rtl" placeholder="1&#10;00:00:01,000 --> 00:00:03,500&#10;שורת כתובית">${esc(v)}</textarea>${v?`<button class="prbtn" data-srtdl="${key}">הורדת קובץ הכתוביות (SRT)</button>`:''}</div>`}
+  if(it.t==='info')return `<div class="info">${it.html}</div>`;
+  if(it.t==='tbl')return tblHTML(key,it,T,T?`<div class="fb"><b>משוב המורה</b><textarea data-fb="${key}" placeholder="משוב לטבלה הזו">${esc(fb)}</textarea></div>`:(fb?`<div class="fb"><b>משוב המורה</b>${esc(fb)}</div>`:''));
+  if(it.t==='check')return `<label class="ck ${S.c[key]?'on':''}"><input type="checkbox" data-c="${key}" ${S.c[key]?'checked':''} ${T?'disabled':''}><span>${esc(lab(it))}</span></label>`;
+  return '';
+}
+function ivbarHTML(){const T=role==='teacher',P=person(),IL=ivList(P),ci=IL.indexOf(ivCurOf(P));
+  return `<div class="ivbar"><b>${T?'הראיונות של '+esc(PAIR[P])+':':'הראיונות של הזוג:'}</b>${IL.map((iv,i)=>`<span class="ivchip${i===ci?' on':''}"><button data-iv="${iv.id}" aria-pressed="${i===ci}">${esc(ivName(P,iv,i))}</button>${!T&&i>0?`<button data-ivx="${iv.id}" aria-label="מחיקת ראיון ${i+1}">✕</button>`:''}</span>`).join('')}${T?'':'<button class="ivadd" data-ivadd="1">+ ראיון נוסף</button>'}</div>`}
+
+const ckCount=()=>{let a=0,n=0;ALLST.forEach(st=>st.checks.forEach(it=>{n++;if(S.c[k(st,it)])a++}));return [a,n]};
+function ckPage(){
+  const secs=ALLST.filter(st=>st.checks.length).map(st=>{const a=st.checks.filter(it=>S.c[k(st,it)]).length;
+    return `<section class="cksec" style="--c:${st.c}"><h3><span>${esc(st.title)}</span><small class="${a===st.checks.length?'ok':''}">${a} / ${st.checks.length}</small></h3><div class="checks">${st.checks.map(it=>itemHTML(st,it)).join('')}</div></section>`}).join('');
+  const [a,n]=ckCount();
+  $('card').style.setProperty('--c','#16161a');
+  $('card').innerHTML=`<div class="bar"></div>${ALLST.some(st=>st.part!=='shared'&&st.checks.length)?ivbarHTML():''}<div class="ch"><div class="part">עמוד נפרד</div><h2>צ'קליסט הפקה</h2><p class="intro">כל המשימות של ההפקה, לפי השלבים. אחרי שביצעתם משימה, סמנו אותה כאן. ${a} מתוך ${n} משימות בוצעו.</p></div><div class="items">${secs}</div>`;
+  $('prev').parentNode.hidden=true;
+}
+
+function card(){
+  if(CK){ckPage();return}
+  $('prev').parentNode.hidden=false;
+  const st=STAGES[cur],T=role==='teacher',gk=`${owner(st)}:${st.id}`,g=S.g[gk];
+  const P=person(),IL=ivList(P),ci=IL.indexOf(ivCurOf(P));
+  const who=st.part==='shared'?'חלק א׳ · משותף לרביעייה':`חלק ב׳ · פרק האולפן של ${PNAME[P]} (${PAIR[P]})${IL.length>1?` · ראיון ${ci+1}`:''}`;
+  const ivbar=st.part==='shared'?'':ivbarHTML();
+  // checks grouped into one list, text items each in its own block
+  let html='',run=[];
+  const flush=()=>{if(run.length){html+=`<div class="checks">${run.join('')}</div>`;run=[]}};
+  st.items.forEach(it=>{if(it.t==='check')run.push(itemHTML(st,it));else{flush();html+=helpBlk(it)+itemHTML(st,it)}});flush();
+  $('card').style.setProperty('--c',st.c);
+  $('card').innerHTML=`<div class="bar"></div>${ivbar}<div class="ch"><div class="part">${esc(who)} · שלב ${cur+1}</div><h2>${esc(st.title)}</h2><p class="intro">${esc(st.intro)}</p></div><div class="items">${html}</div>`+
+   (T?`<div class="grade"><b>ציון לשלב</b><input type="number" min="0" max="100" inputmode="numeric" data-g="${gk}" value="${g??''}" aria-label="ציון לשלב"><textarea class="gnote" data-gn="${gk}" placeholder="הערה לשלב: מה חסר, מה טוב, מה לשפר" aria-label="הערה לשלב">${esc((S.gn||{})[gk])}</textarea></div>`:(g!=null||(S.gn||{})[gk]?`<div class="grade"><b>ציון המורה לשלב</b><span class="gnum">${g!=null?esc(g):'—'}</span>${(S.gn||{})[gk]?`<div class="gnote-r">💬 ${esc(S.gn[gk])}</div>`:''}</div>`:''));
+  document.querySelectorAll('#card textarea').forEach(grow);
+  $('prev').disabled=cur===0;$('next').textContent=cur===STAGES.length-1?'סיום':'הבא';$('next').disabled=cur===STAGES.length-1;
+}
+/* v1.4 – סיכום התקדמות לדשבורד המורה: משימות שבוצעו מתוך הכול, לפי שלב ולפי זוג */
+function progress(){const sv=[role,viewing],out={stages:[]},add=(x,r)=>{out[x]=out[x]||[0,0];out[x][0]+=r[0];out[x][1]+=r[1]};
+  const cnt=st=>{let d=0,n=0;st.items.filter(()=>true).forEach(it=>{if(it.t==='info')return;n++;if(it.t==='tbl'?tblDone(k(st,it),it):(S.a[k(st,it)]||'').trim())d++});(st.checks||[]).forEach(it=>{n++;if(S.c[k(st,it)])d++});return [d,n]};
+  try{role='teacher';ALLST.forEach(st=>{if(st.part==='shared'){viewing='pA';const r=cnt(st);out.stages.push({t:st.title,p:'s',s:r});add('shared',r)}
+    else{const e={t:st.title,p:'p'};['pA','pB'].forEach(P=>{viewing=P;const r=cnt(st);e[P]=r;add(P,r)});out.stages.push(e)}})}
+  finally{[role,viewing]=sv}
+  ['shared','pA','pB'].forEach(x=>out[x]=out[x]||[0,0]);out.all=[out.shared[0]+out.pA[0]+out.pB[0],out.shared[1]+out.pA[1]+out.pB[1]];return out}
+function stampProg(){const p=progress(),o=Object.assign({},S.prog||{});delete o.at;if(JSON.stringify(o)!==JSON.stringify(p)){p.at=Date.now();S.prog=p}}
+
+const all=()=>{roles();ribbon();card()};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='ckbtn'){CK=true;all();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.i!==undefined)CK=false;
+  if(b.dataset.srtdl){giveFile('kotarot.srt',new Blob([S.a[b.dataset.srtdl]||''],{type:'text/plain'})).catch(()=>{});return}
+  if(b.dataset.r){role=b.dataset.r;if(role!=='teacher')viewing=PAIROF[role];all()}
+  else if(b.dataset.v){viewing=b.dataset.v;all()}
+  else if(b.dataset.tadd&&role!=='teacher'){tblAdd(b.dataset.tadd);save();card()}
+  else if(b.dataset.iv){S.ivCur=S.ivCur||{};S.ivCur[person()]=b.dataset.iv;if(role!=='teacher')save();all()}
+  else if(b.dataset.ivadd&&role!=='teacher'){const L=ivList(person()),n=L.reduce((m,x)=>Math.max(m,+x.id.slice(1)||1),1)+1,id='r'+n;L.push({id});S.ivCur=S.ivCur||{};S.ivCur[person()]=id;
+    cur=Math.max(0,STAGES.findIndex(x=>x.part==='personal'));save();all()}
+  else if(b.dataset.ivx&&role!=='teacher'){const id=b.dataset.ivx;
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='למחוק?';b.title='לחיצה נוספת מוחקת את הראיון וכל מה שנכתב בו';return}
+    const L=ivList(person()),i=L.findIndex(x=>x.id===id);if(i>0){const pre=ownerOf(person(),L[i])+':';L.splice(i,1);
+      ['a','c','fb','g','gn'].forEach(t=>Object.keys(S[t]||{}).forEach(x=>{if(x.startsWith(pre))delete S[t][x]}));
+      if(S.ivCur&&S.ivCur[person()]===id)S.ivCur[person()]=L[0].id;save();all()}}
+  else if(b.dataset.i){cur=+b.dataset.i;all();window.scrollTo({top:0,behavior:'smooth'})}
+  else if(b.id==='prev'&&cur>0){cur--;all()}
+  else if(b.id==='next'&&cur<STAGES.length-1){cur++;all();$('card').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(b.id==='reset'){if(b.dataset.sure){S=SAMPLE();save();delete b.dataset.sure;b.textContent='איפוס הדוגמה';all()}else{b.dataset.sure=1;b.textContent='ללחוץ שוב לאישור'}}
+});
+document.addEventListener('change',e=>{const t=e.target;
+});
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.a!==undefined){S.a[d.a]=t.value;grow(t);save();ribbon()}
+  else if(d.tb!==undefined){tblInput(t);save();ribbon()}
+  else if(d.fb!==undefined){S.fb[d.fb]=t.value;grow(t);save()}
+  else if(d.gn!==undefined){S.gn=S.gn||{};if(t.value.trim())S.gn[d.gn]=t.value;else delete S.gn[d.gn];grow(t);save()}
+  else if(d.g!==undefined){const v=t.value===''?null:Math.max(0,Math.min(100,+t.value));if(v==null)delete S.g[d.g];else S.g[d.g]=v;save()}
+  else if(d.c!==undefined){S.c[d.c]=t.checked;t.closest('.ck').classList.toggle('on',t.checked);save();ribbon()}
+});
+window.addEventListener('resize',()=>document.querySelectorAll('#card textarea').forEach(grow));
+all();if(window.VC_CTX)save();
+if(window.VC_CTX)VC_CTX.onRemote(d=>{S=d;['a','c','fb','g','gn'].forEach(x=>S[x]=S[x]||{});const ae=document.activeElement;if(ae&&ae.matches&&ae.matches('textarea,input,select')&&$('card').contains(ae)){ribbon();return}all()});
+}
+</script>
+
+<!-- ===== 4ב. קוד: הפקת גמר וידאוקאסט י״ב ===== -->
+<script>
+function APP_YB(){
+const STU=(window.VC_CTX&&VC_CTX.names)||{s1:'נועה',s2:'איתי',s3:'מאיה',s4:'יונתן'};
+const PAIROF={s1:'pA',s2:'pA',s3:'pB',s4:'pB'};
+const PAIR={pA:STU.s1+' ו'+STU.s2,pB:STU.s3+' ו'+STU.s4};
+const PNAME={pA:'זוג א׳',pB:'זוג ב׳'};
+const COL=['#e0237a','#7b3fe4','#1769e0','#0a9396','#2a9d4b','#c77d02','#e85d04','#d62828','#9b2fae','#00838f'];
+const TYPES={open:['פתיח','#e0237a'],int:['פרק אולפן','#1769e0'],field:['פרק חוץ','#2a9d4b'],bridge:['קישור','#c77d02'],close:['סגיר','#7b3fe4']};
+const TARGET=1200; /* אורך היעד של המגזין בשניות (20 דקות) */
+const BGS=['קיר עץ וטלוויזיה ירוקה','אבן ירושלמית וטלוויזיה ירוקה','קיר ספרייה','בית קפה: לבנים, נורות וגיר','אולפן רדיו: עץ, תקליטים ורמקולים','כחול וטלוויזיה עם מסך ירוק','סקנדינבי וטבעת אור','מיקרופון, ON AIR ופס קול','חלון לים ולעיר','טלוויזיה עם מסך ירוק'];
+const T=(id,label,hint)=>({t:'text',id,label,hint}),C=(id,label)=>({t:'check',id,label});
+/* טבלאות (v-tbl): שורות שהתלמיד ממלא, נשמרות כ-JSON. העמודה הראשונה יכולה להגיע ממולאת מראש */
+const TB=(id,label,cols,init,hint)=>({t:'tbl',id,label,cols,init:Array.isArray(init)?init:Array(init||1).fill(''),hint});
+const TBL={};
+function tblRows(key,it){let r=null;try{r=JSON.parse(S.a[key]||'null')}catch(e){r=null}
+  if(!Array.isArray(r))r=it.init.map(v=>[v,...Array(it.cols.length-1).fill('')]);
+  return r.map(x=>it.cols.map((_,i)=>String((x||[])[i]??'')))}
+function tblDone(key,it){return tblRows(key,it).some((r,ri)=>r.some((v,ci)=>v.trim()&&!(ci===0&&v===(it.init[ri]||'')&&ri<it.init.length)))}
+function tblHTML(key,it,ro,fbBox){TBL[key]=it;const rows=tblRows(key,it);
+  return `<div class="q"><label>${esc(lab(it))}${hintH(it)}</label><div class="tbl">${rows.map((r,ri)=>`<div class="trow">${rows.length>1?`<span class="tn">שורה ${ri+1}</span>`:''}${it.cols.map((c,ci)=>`<div class="tc"><span>${esc(c)}</span><textarea class="cell" aria-label="${esc(c)} ${ri+1}" data-tb="${key}" data-r="${ri}" data-cc="${ci}" ${ro?'readonly':''}>${esc(r[ci])}</textarea></div>`).join('')}</div>`).join('')}</div>${ro?'':`<button class="tadd" data-tadd="${key}">+ שורה</button>`}${fbBox||''}</div>`}
+function tblInput(t){const key=t.dataset.tb,it=TBL[key];if(!it)return;const rows=tblRows(key,it);rows[+t.dataset.r][+t.dataset.cc]=t.value;S.a[key]=JSON.stringify(rows);grow(t)}
+function tblAdd(key){const it=TBL[key];if(!it)return;const rows=tblRows(key,it);rows.push(it.cols.map(()=>''));S.a[key]=JSON.stringify(rows)}
+
+const RK='<b>רקעים להורדה</b><p style="margin:4px 0 8px">בכל סט יש MS למראיין, MS למרואיין וטו-שוט עם מסך ירוק. מורידים את הסט שבחרתם כקובץ ZIP.</p><div class="rklist">'+BGS.map((n,i)=>{const id='BG'+String(i+1).padStart(2,'0');return `<div class="rkrow"><img src="rekaim/${id}/thumb.jpg" alt="" loading="lazy"><span>${id.slice(2)} · ${n}</span><button class="dlall" data-zip="${id}">הורדה (ZIP)</button></div>`}).join('')+'</div><span class="dlst" id="dlst" aria-live="polite"></span>';
+const STAGES=[
+ {id:'concept',title:'קונספט',part:'shared',intro:'כל הרביעייה מחליטה יחד על הנושא של המגזין: פרק אחד גדול שמחבר את שני פרקי האולפן מי״א ואת שני פרקי החוץ.',items:[T('nose','הנושא המרכזי'),T('shem','שם הוידאוקאסט'),T('kahal','קהל היעד'),T('zavit','הזווית שלכם','מה הצופה ייקח מהפרק')]},
+ {id:'timlul',part:'shared',title:'איחוד פרקי האולפן',intro:'מתמללים את שני פרקי האולפן מי״א (אחד של כל זוג), מוצאים מה מחבר ביניהם לנושא המרכזי, ומוציאים מכל פרק את מה שרלוונטי למגזין.',items:[{t:'ivlist',id:'iv'},T('kesher','החוט המקשר בין הראיונות לנושא המרכזי','מה מחבר בין הראיונות לנושא המרכזי, במילים שלכם'),T('hachlata','אילו קטעים נכנסים, ולמה?','מה בחרתם מכל ראיון, עם נקודות זמן'),T('hachutz','מה נשאר בחוץ?','קטעים טובים שלא קשורים לנושא המרכזי'),C('c1','שני פרקי האולפן ערוכים ומוכנים לייבוא')]},
+ {id:'field',part:'pair',title:'תכנון פרק החוץ (Field Shoot)',intro:'כל זוג ברביעייה מפיק פרק חוץ משלו על הנושא המרכזי. קודם מתכננים, אחר כך יוצאים לשטח.',items:[T('tahkir','תחקיר'),T('ma','מה נצלם?'),T('lama','למה זה חשוב?'),T('mi','מי יופיע בכתבה?'),T('sipur','מה הסיפור? (המסר העיקרי)'),T('etgarim','מה האתגרים?','זמן, מזג אוויר, אישורים'),T('location','לוקיישן ואישורי צילום'),T('est','אסטבליש שוט (Establishing Shot): מה מתכננים לצלם, ואיך?','שוט פתיחה רחב שמראה איפה אנחנו. איזה מקום יפתח את הכתבה? מאיזה מרחק וזווית? סטטי או בתנועה?'),T('broll','צילומי אווירה (B-Roll): מה נצלם?','פעולות, פרטים, אנשים ומקומות שמראים את מה שמדברים עליו. כל שוט לפחות 10 שניות'),TB('ivshoot','איך מצלמים את המרואיין',['שם המרואיין ותפקידו','איפה מצלמים? (המיקום והרקע)','גודל פריים','לאן המרואיין מסתכל?','תאורה וסאונד','הערות'],1,'שורה לכל מרואיין בצילום החוץ'),TB('sh','צילום נוסף במקום אחר',['איפה? (ולמה דווקא שם)','מתי?','מה נצלם שם? (כולל אסטבליש ובי-רול)','מי יופיע, ואת מי מראיינים?','אתגרים והערות'],1,'רק אם מצלמים ביותר ממקום אחד. שורה לכל מקום נוסף'),TB('lz','לוח זמנים לצילומים',['תאריך','מיקום','סוג צילום','הערות'],3),TB('tziyud','ציוד נדרש',['פריט','פירוט'],['מצלמה ראשית','מצלמה שנייה','חצובה','מיקרופון דש (Lavalier)','סוללות וכרטיסי זיכרון']),TB('tafkidimT','חלוקת תפקידים בשטח',['תפקיד','שם','הערות'],['במאי/ת','צלם/ת ראשי/ת','צלם/ת שני/ה · B-Roll','סאונד','מראיין/ת','תיאום מצולמים ואישורים']),T('tafkidimNotes','איך מתחלקים בעבודה ביום הצילום?','מי מביא ציוד, מי אחראי על הגיבויים'),T('shots','רשימת שוטים (Shot List)'),C('c1','יש אישור צילום מהמקום')]},
+ {id:'fieldday',part:'pair',title:'יום צילום החוץ',intro:'בשטח, ואחרי שחוזרים: מה צולם ומה למדנו.',items:[C('c2','הציוד נבדק ונטען לפני היציאה'),C('c3','צולם בי-רול (B-Roll) לכיסוי'),C('c4','הוקלט טון רום (Room Tone) באתר'),C('c5','החומרים הועברו לתיקיית הפרויקט וגובו'),{t:'info',id:'i1',html:'<b>רפלקציה</b> על יום הצילום.'},T('tichnun','תכנון מול ביצוע','מה צולם כמו שתכננו, ומה השתנה'),T('kshayim','קשיים ואתגרים'),T('tzevet','עבודת צוות'),T('limud','לימוד להמשך'),TB('shyoman','יומן צילום נוסף',['מקום','תכנון מול ביצוע','קשיים ואתגרים'],1,'רק אם צילמתם ביותר ממקום אחד')]},
+ {id:'fieldedit',part:'pair',title:'עריכת פרק החוץ',intro:'כל זוג עורך את פרק החוץ שלו, כ-5 דקות, לפני שמרכיבים את המגזין.',items:[C('e1','הכנסת חומרי גלם: מצלמה ראשית ומשנית, סאונד ואווירה'),C('e2','סנכרון סאונד חיצוני עם הווידאו'),C('e3','סנכרון מצלמה שנייה (אם יש)'),C('e4','מיון ועריכה לפרק חוץ של כ-5 דקות, עם בי-רול'),T('heorot','הערות עריכה')]},
+ {id:'rundown',part:'shared',title:'ליינאפ המגזין (Rundown)',intro:'עכשיו, כשיש שני פרקי אולפן ושני פרקי חוץ, בונים יחד את מבנה המגזין לפי דקות. היעד: כ-20 דקות, כולל הפתיח, קטעי הקישור והסגיר.',items:[{t:'rundown',id:'rd'},T('haser','איפה חסר חומר, ואיך תשלימו אותו?')]},
+ {id:'tasrit',part:'shared',title:'תסריט המגזין',intro:'כותבים יחד את כל מה שהמגישים אומרים בין הפרקים: הפתיח, קטעי הקישור והסגיר.',items:[T('kishur','מה צריך לקשר בין הפרקים?','הרשימה הזו עוזרת לכתוב את קטעי הקישור'),T('mi','מי מגיש מה?'),T('patiah','תסריט הפתיח'),T('maavarim','תסריט קטעי הקישור','קטע קישור לכל מעבר בליינאפ'),T('sagir','תסריט הסגיר: סיכום וטור דעה אישי','מה כל אחד מכם חושב על הנושא אחרי כל מה ששמעתם')]},
+ {id:'safa',part:'shared',title:'שפה גרפית משותפת',intro:'מחליטים יחד איך המגזין נראה ונשמע, כדי שכל הפרקים ייראו כמו חלק מאותה תוכנית.',items:[T('logo','שם התוכנית והלוגו'),T('fonts','פונטים'),T('colors','צבעים'),T('titles','פתיחה ומעברים גרפיים'),T('lower','כתוביות שם (Lower Third)'),T('music','מוזיקה וסאונד מזהה'),C('g1','נוצרה תבנית גרפית בפרמייר (Essential Graphics) ונשמרה בתיקייה המשותפת'),C('g2','שני הזוגות השתמשו באותה תבנית בפרקים שלהם'),C('g3','כתוביות השם בכל הפרקים באותו עיצוב')]},
+ {id:'host',part:'shared',title:'הקלטת קטעי הקישור',intro:'מצלמים באולפן, מול המסך הירוק, את הפתיח, קטעי הקישור והסגיר.',items:[{t:'info',id:'rk',html:RK},T('bg','איזה סט רקע בחרתם?'),T('heorot','איך הלכה ההקלטה?','מה עבד, מה לא, ומה צריך לצלם מחדש'),C('c1','צילום באולפן לפי שלבי הפרויקטון'),C('c2','הפתיח, קטעי הקישור והסגיר הוקלטו')]},
+ {id:'edit',part:'shared',title:'עריכת המגזין',intro:'מחברים את כל הקטעים לפרק אחד, לפי הליינאפ: שני פרקי האולפן, שני פרקי החוץ, והפתיח, קטעי הקישור והסגיר.',items:[C('c1','סיקוונס לכל חלק: שני פרקי האולפן, שני פרקי החוץ וקטעי ההגשה'),C('c2','סיקוונס ראשי: כל החלקים מסודרים לפי הליינאפ'),C('c3','חיבור הפתיח, קטעי הקישור והסגיר'),C('c4','מוזיקה'),C('c5','השפה הגרפית המשותפת מופיעה לאורך כל הפרק'),C('c6','Fine Cut ואיזון סאונד סופי (Audio Mix)'),C('c7','האורך נבדק מול הליינאפ (כ-20 דקות)'),T('heorot','הערות עריכה')]},
+ {id:'kotarot',part:'shared',title:'כתוביות (Captions)',intro:'אחרי שהעריכה גמורה: מתמללים את הפרק הסופי, ולא את הראיונות, כי רק כך נקודות הזמן מדויקות.',items:[{t:'info',id:'info',html:'<b>בפרמייר אין תמלול אוטומטי לעברית.</b> מתמללים את הסאונד של הפרק הגמור בכלי תמלול, ומדביקים כאן את קובץ ה-SRT עם כל הכתוביות ונקודות הזמן. בפרמייר מתקנים רק את המילים שהתמלול טעה בהן.'},{t:'srt',id:'srt'},C('k1','ייצוא סאונד של הפרק הערוך (MP3) לתמלול'),C('k2','ייבוא קובץ ה-SRT לפרמייר (File ← Import) וגרירה לטיימליין'),C('k3','בדיקה ותיקון של כל הכתוביות בחלון Captions'),C('k4','כל כתובית: עד שתי שורות, כ-40 תווים בשורה'),C('k5','כל כתובית על המסך בין שנייה וחצי לשש שניות'),C('k6','חיתוך שורה במקום טבעי במשפט, לא באמצע צירוף'),C('k7','סימני הפיסוק בצד הנכון של השורה'),C('k8','עיצוב אחיד שנשמר כ-Style: פונט עברי קריא, לבן על רקע שחור שקוף-למחצה'),T('heorot','מילים ושמות שהיה צריך לתקן','שמות, מונחים ומילים שהתמלול טעה בהן')]},
+ {id:'ai',part:'shared',title:'שימוש בבינה מלאכותית (AI)',intro:'כל אחד מתעד איפה נעזר בכלי בינה מלאכותית במהלך ההפקה.',items:[{t:'info',id:'i1',html:'שורה לכל שימוש.'},TB('aiz','תיעוד משותף של הרביעייה',['באיזה כלי השתמשנו?','מה ביקשנו מהכלי? (פרומפט)','מה קיבלנו?','איך זה עזר?','הערכה: האם התוצר היה מדויק?'],1),TB('ai1',()=>`התיעוד של ${STU.s1}`,['באיזה כלי השתמשתי?','מה ביקשתי מהכלי? (פרומפט)','מה קיבלתי?','איך זה עזר לי?','הערכה אישית: האם התוצר היה מדויק?'],1),TB('ai2',()=>`התיעוד של ${STU.s2}`,['באיזה כלי השתמשתי?','מה ביקשתי מהכלי? (פרומפט)','מה קיבלתי?','איך זה עזר לי?','הערכה אישית: האם התוצר היה מדויק?'],1),TB('ai3',()=>`התיעוד של ${STU.s3}`,['באיזה כלי השתמשתי?','מה ביקשתי מהכלי? (פרומפט)','מה קיבלתי?','איך זה עזר לי?','הערכה אישית: האם התוצר היה מדויק?'],1),TB('ai4',()=>`התיעוד של ${STU.s4}`,['באיזה כלי השתמשתי?','מה ביקשתי מהכלי? (פרומפט)','מה קיבלתי?','איך זה עזר לי?','הערכה אישית: האם התוצר היה מדויק?'],1)]},
+ {id:'hagasha',part:'shared',title:'ייצוא, הגשה ורפלקציה',intro:'המגזין הסופי, עם הכתוביות, ומה למדתם.',items:[C('c1','ייצוא (Export) של המגזין עם הכתוביות'),T('link','קישור למגזין הסופי'),T('where','איפה פורסם?','YouTube / Spotify / אתר המגמה'),T('refl1',()=>`רפלקציה של ${STU.s1}`),T('refl2',()=>`רפלקציה של ${STU.s2}`),T('refl3',()=>`רפלקציה של ${STU.s3}`),T('refl4',()=>`רפלקציה של ${STU.s4}`)]}
+];
+STAGES.forEach((s,i)=>s.c=COL[i%COL.length]);
+/* v1.1 – הסבר לכל סעיף, והצ'קבוקסים עוברים לעמוד הצ'קליסט */
+const HELP={"concept:nose": "כתבו במשפט אחד על מה המגזין. זה הנושא שמחבר בין כל החלקים: שני פרקי האולפן מי״א, שני פרקי החוץ וההגשה.", "concept:shem": "תנו לוידאוקאסט שם קצר וקליט שקשור לנושא. בדקו ביוטיוב שהשם לא תפוס.", "concept:kahal": "למי הפרק מיועד? כתבו מי הצופים שאתם רוצים להגיע אליהם, למשל \"בני נוער בגילים 15 עד 18\".", "concept:zavit": "מה הצופה ילמד, יבין או ירגיש בסוף הפרק? כתבו את נקודת המבט המיוחדת שלכם על הנושא.", "timlul:iv": "לכל פרק אולפן מי״א יש כרטיס. כתבו את שם המרואיין והדביקו את התמלול של הפרק. כל שורה בתמלול מתחילה בנקודת זמן, למשל [02:15].", "timlul:kesher": "אחרי שקראתם את שני התמלולים, כתבו בשניים-שלושה משפטים מה מחבר בין שני פרקי האולפן לבין הנושא המרכזי של המגזין.", "timlul:hachlata": "עברו על התמלולים וסמנו את הקטעים החשובים. כתבו מכל פרק אילו קטעים נכנסים למגזין, עם זמן התחלה וסוף (למשל 02:15 עד 03:30), ולמה בחרתם בהם.", "timlul:hachutz": "כתבו קטעים טובים שהחלטתם לא להכניס, ולמה. למשל: קטע מעניין שלא קשור לנושא המרכזי.", "field:tahkir": "חפשו מידע על המקום, על האנשים ועל הנושא של פרק החוץ. כתבו מה מצאתם ומאיפה.", "field:ma": "תארו את פרק החוץ של הזוג: לאן הולכים, ומה מצלמים שם. בדקו עם הזוג השני ברביעייה שהפרקים שלכם לא חוזרים על אותו דבר.", "field:lama": "הסבירו איך צילום החוץ מחזק את הפרק. מה הצופה יראה שאי אפשר להראות באולפן?", "field:mi": "כתבו מי יופיע בכתבה: את מי תראיינו בשטח, ומי עוד יופיע.", "field:sipur": "כתבו במשפט או שניים מה המסר של כתבת החוץ. מה הצופה צריך להבין ממנה?", "field:etgarim": "מה יכול להשתבש? חשבו על זמן, מזג אוויר, רעש, אישורים ותחבורה, וכתבו איך תתמודדו עם כל אחד מהם.", "field:location": "כתבו את הכתובת המדויקת של מקום הצילום, ממי צריך לקבל אישור לצלם שם, והאם כבר קיבלתם אותו.", "field:est": "אסטבליש שוט הוא השוט הראשון שמראה לצופה איפה אנחנו, בדרך כלל צילום רחב של המקום. כתבו מה תצלמו, מאיזה מרחק ומאיזו זווית.", "field:broll": "בי-רול הם צילומים שמראים את מה שמדברים עליו, ומכסים את הראיון בעריכה. כתבו רשימה של פעולות, פרטים ומקומות שתצלמו.", "field:ivshoot": "לכל מרואיין בשטח מלאו שורה: איפה הוא עומד ומה הרקע מאחוריו, באיזה גודל פריים תצלמו (למשל MS), לאן הוא מסתכל, ואיך תדאגו לתאורה ולסאונד טובים.", "field:sh": "רק אם מצלמים ביותר ממקום אחד. לכל מקום נוסף כתבו איפה, מתי, מה מצלמים שם ומי מופיע.", "field:lz": "כתבו את כל ימי הצילום לפי הסדר: תאריך, מקום, מה מצלמים (ראיון, בי-רול, אסטבליש) והערות.", "field:tziyud": "כתבו את כל הציוד שצריך לקחת: מצלמות, חצובות, מיקרופונים, סוללות, כרטיסי זיכרון ואוזניות. ליד כל פריט כתבו כמה יחידות צריך.", "field:tafkidimT": "כתבו מי עושה מה בשטח: צלם, איש סאונד, מראיין, במאי. לכל אחד מבני הזוג צריך להיות תפקיד. אפשר להיעזר בזוג השני ברביעייה.", "field:tafkidimNotes": "כתבו איך מתחלקים במשימות הקטנות: מי מביא ומחזיר את הציוד, מי מגבה את החומרים ומי מתאם עם המרואיינים.", "field:shots": "כתבו רשימה של כל השוטים שאתם רוצים לצלם, לפי הסדר. בשטח אפשר להיעזר בה כדי לבדוק מה כבר צולם.", "fieldday:tichnun": "השוו בין מה שתכננתם לבין מה שקרה בפועל. מה צולם כמו שתכננתם, ומה השתנה?", "fieldday:kshayim": "כתבו אילו בעיות היו ביום הצילום, ואיך פתרתם אותן.", "fieldday:tzevet": "איך עבדתם יחד? כתבו מה עבד טוב בחלוקת העבודה, ומה אפשר לשפר.", "fieldday:limud": "מה תעשו אחרת בצילום הבא? כתבו לפחות דבר אחד שלמדתם.", "fieldday:shyoman": "רק אם צילמתם ביותר ממקום אחד. לכל מקום נוסף כתבו מה תכננתם מול מה שקרה, ואילו קשיים היו.", "fieldedit:heorot": "כתבו מה עשיתם בעריכה: איך בניתם את פרק החוץ, אילו שוטים בחרתם ומה עוד צריך לתקן.", "rundown:rd": "בנו את סדר המגזין מההתחלה עד הסוף: פתיח, שני פרקי האולפן, שני פרקי החוץ, קטעי קישור ביניהם וסגיר. לכל חלק בחרו סוג, כתבו שם ואורך בדקות ושניות (למשל 4:30). הסרגל מראה אם אתם קרובים ל-20 דקות.", "rundown:haser": "אם המגזין קצר או ארוך מדי, או שחסר בו משהו, כתבו מה חסר ואיך תשלימו אותו, או מה תקצרו.", "host:bg": "כתבו איזה סט רקע בחרתם להקלטת קטעי ההגשה, עם המספר והשם. את הקבצים מורידים מהרשימה שלמעלה.", "kotarot:srt": "תמללו את הסאונד של הפרק הגמור בכלי תמלול שמוציא קובץ SRT. פתחו את הקובץ, העתיקו את כל התוכן שלו והדביקו כאן. אחר כך אפשר להוריד אותו בכפתור שיופיע.", "kotarot:heorot": "כתבו אילו מילים, שמות או מונחים כלי התמלול טעה בהם ותיקנתם בפרמייר.", "ai:aiz": "כתבו כל פעם שהרביעייה השתמש יחד בכלי בינה מלאכותית (למשל ChatGPT, Claude או Gemini): באיזה כלי, מה ביקשתם, מה קיבלתם, איך זה עזר והאם התוצאה הייתה מדויקת.", "ai:ai1": "כאן כל אחד כותב את השימושים שלו בבינה מלאכותית, שורה לכל שימוש: באיזה כלי, מה ביקשת, מה קיבלת, איך זה עזר והאם התוצאה הייתה מדויקת.", "hagasha:link": "העלו את המגזין הסופי והדביקו כאן את הקישור. בדקו שהקישור נפתח גם למי שלא מחובר לחשבון שלכם.", "hagasha:where": "כתבו איפה פרסמתם את הפרק, למשל ביוטיוב, בספוטיפיי או באתר המגמה.", "hagasha:refl1": "כל אחד כותב לבד: מה למדת בהפקה, ממה את/ה גאה, מה היה קשה ומה היית עושה אחרת.", "ai:ai2": "כאן כל אחד כותב את השימושים שלו בבינה מלאכותית, שורה לכל שימוש: באיזה כלי, מה ביקשת, מה קיבלת, איך זה עזר והאם התוצאה הייתה מדויקת.", "ai:ai3": "כאן כל אחד כותב את השימושים שלו בבינה מלאכותית, שורה לכל שימוש: באיזה כלי, מה ביקשת, מה קיבלת, איך זה עזר והאם התוצאה הייתה מדויקת.", "hagasha:refl2": "כל אחד כותב לבד: מה למדת בהפקה, ממה את/ה גאה, מה היה קשה ומה היית עושה אחרת.", "hagasha:refl3": "כל אחד כותב לבד: מה למדת בהפקה, ממה את/ה גאה, מה היה קשה ומה היית עושה אחרת.", "tasrit:mi": "כתבו מי מגיש כל חלק: את הפתיח, כל אחד מקטעי המעבר ואת הסגיר.", "tasrit:patiah": "כתבו מה תגידו בתחילת הפרק: ברכה, שם הוידאוקאסט, על מה הפרק ומה הצופים יראו בו.", "tasrit:maavarim": "קטע קישור מחבר בין שני פרקים. לכל קישור בליינאפ כתבו מה המגישים אומרים: תגובה קצרה למה ששמענו, ומעבר לפרק הבא.", "tasrit:sagir": "בסוף הפרק כל אחד מהמגישים אומר מה הוא חושב על הנושא אחרי כל מה ששמע. כתבו את הסיכום ואת הדעה האישית של כל אחד.", "tasrit:kishur": "כתבו בין אילו פרקים צריך קישור, ומה הקישור צריך להגיד. למשל: מה מחבר בין פרק האולפן של זוג א׳ לפרק החוץ של זוג ב׳.", "safa:logo": "כתבו את שם התוכנית ותארו איך ייראה הלוגו. אפשר לתאר במילים או להדביק קישור לקובץ.", "safa:fonts": "בחרו פונט אחד או שניים בעברית לכל הכתובות בתוכנית, וכתבו את השמות שלהם. בדקו שהם קריאים גם במסך של טלפון.", "safa:colors": "בחרו 2 עד 3 צבעים שיחזרו בכל הגרפיקה, וכתבו אותם בשם או בקוד צבע (למשל #E0237A).", "safa:titles": "תארו איך נפתחת התוכנית ואיך נראים המעברים בין הפרקים: כותרת, אנימציה קצרה, מוזיקה.", "safa:lower": "תארו איך ייראו כתוביות השם של המרואיינים והמגישים: איפה על המסך, באיזה צבע ופונט, ומה כתוב בהן.", "safa:music": "כתבו איזו מוזיקה פותחת וסוגרת את התוכנית ואיזה סאונד יהיה במעברים. בדקו שמותר להשתמש בה (למשל מוזיקה חופשית מזכויות).", "host:heorot": "אחרי ההקלטה, כתבו מה הלך טוב, מה היה קשה ומה צריך לצלם מחדש.", "edit:heorot": "כתבו איך חיברתם את כל הקטעים, מה שיניתם מהליינאפ, ומה עוד צריך לתקן.", "ai:ai4": "כאן כל אחד כותב את השימושים שלו בבינה מלאכותית, שורה לכל שימוש: באיזה כלי, מה ביקשת, מה קיבלת, איך זה עזר והאם התוצאה הייתה מדויקת.", "hagasha:refl4": "כל אחד כותב לבד: מה למדת בהפקה, ממה את/ה גאה, מה היה קשה ומה היית עושה אחרת."};
+STAGES.forEach(st=>st.items.forEach(it=>{const h=HELP[st.id+':'+it.id];if(h)it.help=h}));
+const ALLST=STAGES.slice();
+ALLST.forEach(st=>{st.checks=st.items.filter(it=>it.t==='check');st.items=st.items.filter(it=>it.t!=='check')});
+for(let i=STAGES.length-1;i>=0;i--)if(!STAGES[i].items.length)STAGES.splice(i,1);
+let CK=false;
+const hintH=it=>(it.help?`<span class="help">${esc(it.help)}</span>`:'')+(it.hint?`<span class="hint">${esc(it.hint)}</span>`:'');
+const helpBlk=it=>it.help&&!['text','tbl'].includes(it.t)?`<p class="help blk">${esc(it.help)}</p>`:'';
+
+const KEY='vc-yb-4-v1';
+const TR1=`[00:00] אז ספרי לנו קצת על עצמך.
+[00:08] אני דנה, בת 38, עשר שנים הייתי מפתחת תוכנה בחברת הייטק בהרצליה.
+[00:45] הייתי טובה בזה, הרווחתי טוב, ולא הייתי מאושרת. כל ערב בישלתי, זה היה המקום היחיד שהרגשתי בו את עצמי.
+[01:50] מתי הבנת שאת רוצה לעזוב?
+[01:55] ביום הולדת 35. ישבתי בישיבת צוות ושמתי לב שאני כותבת מתכונים במחברת במקום סיכום.
+[02:40] הפחד הכי גדול היה מה יגידו ההורים. אבא שלי אמר: עזבת מקצוע של כבוד בשביל סירים.
+[03:30] ולקחתי הלוואה, מכרתי את הרכב, ופתחתי מקום קטן עם שמונה שולחנות בגליל.
+[04:50] השנה הראשונה הייתה גיהנום. היו ימים שנכנסו שלושה סועדים.
+[05:40] מה גרם לך להמשיך?
+[05:44] סועדת אחת כתבה לי פתק: אכלתי פה כמו אצל סבתא. שמרתי אותו, הוא תלוי ליד הכיריים.
+[06:30] היום יש תור של שבועיים, ואבא שלי בא כל שישי.
+[07:20] מה היית אומרת לבני נוער שעומדים לבחור?
+[07:25] שהדרך הבטוחה היא לא תמיד הבטוחה. הכי מסוכן זה לחיות עשר שנים בחיים של מישהו אחר.
+[08:30] תודה רבה, דנה.`;
+const TR2=`[00:00] יוסי, איך הגעת לנגרות?
+[00:06] למדתי שנתיים משפטים באוניברסיטה בחיפה. הייתי סטודנט בינוני ומשועמם.
+[00:50] בסוף שבוע אחד עזרתי לדוד שלי לבנות שולחן, ופתאום עברו שמונה שעות ולא הרגשתי.
+[01:40] איך הגיבו בבית?
+[01:44] אמא שלי בכתה. היא אמרה שאני זורק את העתיד שלי.
+[02:30] עשיתי קורס נגרות של שנה בערבים, ובבוקר עדיין הלכתי להרצאות. זה היה שבור.
+[03:45] ביום שהגשתי את הבקשה להפסיק את הלימודים, ידיים שלי רעדו.
+[04:20] הלקוח הראשון שלי היה שכן שהזמין מדף. לקחתי עליו 200 שקל ועבדתי שבוע.
+[05:10] היום אני בונה מטבחים שלמים, ויש לי שני עובדים.
+[06:00] ומה עם המשפטים?
+[06:04] אני לא מתחרט. אבל אני כן חושב שהייתי צריך לנסות קודם, לפני שעזבתי. לבדוק את המים.
+[06:50] הטעות הכי גדולה שראיתי אצל חברים זה לעזוב בלי תוכנית.
+[07:40] תודה, יוסי.`;
+const SAMPLE=()=>({a:{'concept:nose':'אנשים שבחרו בדרך לא שגרתית','concept:shem':'הדרך השנייה','concept:kahal':'בני נוער שעומדים לבחור מה לעשות אחרי התיכון','rundown:haser':'יש עודף של כ-3 דקות. נקצר את פרק החוץ של זוג א׳.','pA:field:ma':'יום עבודה במסעדה של דנה בגליל','pB:field:ma':'בנגרייה של יוסי: איך נבנה מטבח','timlul:t1':TR1,'timlul:t2':TR2,'host:bg':'06 · כחול וטלוויזיה עם מסך ירוק','field:ma':''},
+ iv:[{id:'t1',who:'pA',name:'דנה, שפית'},{id:'t2',who:'pB',name:'יוסי, נגר'}],
+ by:{'concept:nose':'s1','concept:shem':'s2','concept:kahal':'s1','rundown:haser':'s2','timlul:t1':'s1','timlul:t2':'s2'},
+ c:{'pA:field:c1':true},
+ rd:[['open','פתיח בהגשת הרביעייה',45],['int','פרק אולפן א׳: דנה, מהייטק למטבח',300],['bridge','קישור',45],['field','פרק חוץ א׳: יום במסעדה בגליל',300],['bridge','קישור',45],['int','פרק אולפן ב׳: יוסי, מהמשפטים לנגרות',300],['bridge','קישור',45],['field','פרק חוץ ב׳: בנגרייה',240],['close','סגיר',60]],
+ fb:{'concept:shem':'שם טוב. בדקו שהוא לא תפוס ביוטיוב.'},g:{'concept':90}});
+const EMPTY=()=>({a:{},c:{},by:{},fb:{},g:{},gn:{},rd:[]});
+let S;if(window.VC_CTX){S=Object.assign(EMPTY(),VC_CTX.data||{});VC_CTX.attach(S)}else try{S=JSON.parse(localStorage.getItem(KEY))||SAMPLE()}catch(e){S=SAMPLE()}
+const save=()=>{if(window.VC_CTX){stampProg();VC_CTX.save(S);return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let role=window.VC_CTX?VC_CTX.role:'s1',viewing=role==='teacher'?'pA':PAIROF[role],cur=0;
+const person=()=>role==='teacher'?viewing:PAIROF[role];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const k=(st,it)=>st.part==='pair'?`${person()}:${st.id}:${it.id}`:`${st.id}:${it.id}`;
+const lab=it=>typeof it.label==='function'?it.label():it.label;
+const total=()=>S.rd.reduce((a,r)=>a+(+r[2]||0),0);
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const toSec=v=>{const m=String(v).trim().match(/^(\d+)(?::(\d{1,2}))?$/);return m?(m[2]!==undefined?+m[1]*60+ +m[2]:+m[1]*60):null};
+const itemDone=(st,it)=>(it.t==='info'||it.t==='srt')?true:it.t==='tbl'?tblDone(k(st,it),it):it.t==='ivlist'?ivs().every(iv=>(S.a['timlul:'+iv.id]||'').trim()):it.t==='transcript'?(S.a[k(st,it)]||'').trim():it.t==='text'?(S.a[k(st,it)]||'').trim():it.t==='check'?S.c[k(st,it)]:it.t==='gallery'?!!S.a[k(st,it)]:Math.abs(total()-TARGET)<=60;
+const shown=it=>!it.only||!!PAIR[it.only];
+const done=st=>(st.optional&&S.c[st.id+':skip'])||st.items.filter(shown).every(it=>itemDone(st,it));
+const $=id=>document.getElementById(id);
+const T_=()=>role==='teacher';
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
+const SL=()=>Object.keys(PAIR);
+const teamTxt=()=>{const n=SL().map(x=>PAIR[x]);return n.length>2?n.slice(0,-1).join(', ')+' ו'+n[n.length-1]:n.join(' ו')};
+function roles(){
+  $('roles').innerHTML=(window.VC_CTX?[[role,role==='teacher'?'מורה':STU[role]]]:[...Object.keys(STU).map(x=>[x,STU[x]]),['teacher','מורה']]).map(([v,n])=>`<button data-r="${v}" aria-pressed="${role===v}">${esc(n)}</button>`).join('');
+  $('pairLine').textContent=`הפקת גמר י״ב · `+`הרביעייה: ${Object.values(STU).join(', ')} · ${Object.keys(PAIR).map(p=>PNAME[p]+': '+PAIR[p]).join(' · ')}`;
+  const vs=$('viewSel');vs.hidden=role!=='teacher';
+  if(role==='teacher')vs.innerHTML=`החלק של: <div class="seg">${Object.keys(PAIR).map(v=>`<button data-v="${v}" aria-pressed="${viewing===v}">${esc(PNAME[v]+' · '+PAIR[v])}</button>`).join('')}</div>`;
+}
+function ribbon(){
+  $('ribbon').style.gridTemplateColumns=`repeat(${STAGES.length},minmax(0,1fr))`;
+  $('ribbon').innerHTML=STAGES.map((s,i)=>`<button style="--c:${s.c}" class="${done(s)?'done':''} ${i===cur&&!CK?'cur':''}" data-i="${i}" aria-label="${esc(s.title)}" title="${esc(s.title)}"><span class="rn">${i+1}</span><span class="rt">${esc(s.title)}</span></button>`).join('');
+  $('prog').textContent=`${STAGES.filter(done).length} מתוך ${STAGES.length} שלבים הושלמו`;
+  const cb=$('ckbtn');if(cb){const [a,n]=ckCount();cb.classList.toggle('cur',CK);$('ckprog').textContent=`${a} / ${n}`}
+}
+function timeline(){
+  const t=total(),span=Math.max(t,TARGET),d=t-TARGET;
+  const status=Math.abs(d)<=60?['באורך היעד','#1f9d5b']:d<0?[`חסרות ${mmss(-d)} דקות`,'#c77d02']:[`עודף של ${mmss(d)} דקות`,'#d62828'];
+  return `<div class="tl" aria-label="סרגל זמן הפרק">${S.rd.map(r=>`<div style="--t:${TYPES[r[0]][1]};width:${(r[2]/span*100).toFixed(2)}%" title="${esc(r[1])} ${mmss(r[2])}"></div>`).join('')}</div>
+   <div class="tlk"><span class="tot">${mmss(t)} <small>מתוך ${mmss(TARGET)}</small></span><span class="st" style="color:${status[1]}">${status[0]}</span></div>
+   <div class="leg">${Object.values(TYPES).map(([n,c])=>`<span><i style="--t:${c}"></i>${n}</span>`).join('')}</div>`;
+}
+function rundownHTML(){
+  const ro=T_();
+  return `<div id="tlwrap">${timeline()}</div><div class="rd">${S.rd.map((r,i)=>`<div class="row" style="--t:${TYPES[r[0]][1]}"><span class="n">${i+1}</span>
+   <select data-rt="${i}" aria-label="סוג החלק" ${ro?'disabled':''}>${Object.entries(TYPES).map(([v,[n]])=>`<option value="${v}" ${v===r[0]?'selected':''}>${n}</option>`).join('')}</select>
+   <input class="tt" data-rn="${i}" value="${esc(r[1])}" aria-label="שם החלק" ${ro?'readonly':''}>
+   <input class="dur" data-rs="${i}" value="${mmss(r[2])}" inputmode="numeric" aria-label="אורך בדקות:שניות" ${ro?'readonly':''}>
+   ${ro?'':`<span class="rb"><button data-up="${i}" aria-label="למעלה" ${i===0?'disabled':''}>↑</button><button data-down="${i}" aria-label="למטה" ${i===S.rd.length-1?'disabled':''}>↓</button><button data-del="${i}" aria-label="מחיקה">✕</button></span>`}</div>`).join('')}
+   ${ro?'':`<button class="add" id="addRow">+ הוספת חלק</button>`}</div>`;
+}
+const toS=t=>{const p=String(t).trim().split(':').map(Number);if(p.some(isNaN))return null;return p.reduce((a,v)=>a*60+v,0)};
+
+const IVDEF=()=>SL().map((x,i)=>({id:'t'+(i+1),who:x,name:''}));
+const ivs=()=>{if(!Array.isArray(S.iv)||!S.iv.length)S.iv=IVDEF();return S.iv};
+const IVC=['#1769e0','#e0237a','#2a9d4b','#c77d02','#7b3fe4','#0a9396','#d62828','#5f7d1b'];
+const ivColor=i=>IVC[i%IVC.length];
+const ivLabel=(iv,i)=>`ראיון ${i+1} · של ${PAIR[iv.who]||''}${iv.name?' · '+iv.name:''}`;
+function ivlistHTML(st){
+  const ro=T_(),L=ivs();
+  return `<div class="ivlist">${L.map((iv,i)=>`<div class="ivcard" style="--t:${ivColor(i)}"><div class="ivhead"><b>${esc(ivLabel(iv,i))}</b>${!ro&&L.length>1?`<button class="ivx" data-ivdel="${i}" aria-label="הסרת הראיון">✕</button>`:''}</div>
+    ${ro?'':`<input class="ivname" data-ivname="${i}" value="${esc(iv.name)}" placeholder="שם המרואיין/ת">`}
+    ${itemHTML(st,{t:'transcript',id:iv.id,who:iv.who})}</div>`).join('')}
+    ${ro?'':`<div class="ivadd"><span>ראיון נוסף:</span>${SL().map(x=>`<button data-ivadd="${x}">+ של ${esc(PAIR[x])}</button>`).join('')}</div>`}</div>`;
+}
+
+let dlApi=null;
+(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catch(e){dlApi=null}})();
+const DLF=id=>[`${id}-MS-meraayen.jpg`,`${id}-MS-meruayan.jpg`,`${id}-two-shot.png`];
+function dlHTML(id,labels){
+  const f=DLF(id);
+  return `<div class="dl"><b>הורדה של ${id}:</b><button class="dlall" data-zip="${id}">הורדת הסט המלא (ZIP)</button>${f.map((n,i)=>`<button data-file="rekaim/${id}/${n}">${esc(labels[i])}</button>`).join('')}<span class="dlst" id="dlst" aria-live="polite"></span></div>`;
+}
+async function giveFile(name,blob){
+  if(dlApi){await dlApi.save({filename:name,data:blob});return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+const getBlob=async p=>{const r=await fetch(p);if(!r.ok)throw new Error('fetch');return r.blob()};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-zip],[data-file]');if(!b)return;
+  const st=document.getElementById('dlst');const say=t=>{if(st)st.textContent=t};
+  b.disabled=true;
+  try{
+    if(b.dataset.zip){
+      const id=b.dataset.zip;say('מכין את הקובץ…');
+      if(!window.JSZip)throw new Error('nozip');
+      const z=new JSZip(),dir=z.folder(id);
+      for(const n of DLF(id))dir.file(n,await getBlob(`rekaim/${id}/${n}`));
+      await giveFile(`${id}-rekaim-videocast.zip`,await z.generateAsync({type:'blob'}));
+    }else{const p=b.dataset.file;await giveFile(p.split('/').pop(),await getBlob(p))}
+    say('');
+  }catch(err){say(err?.code==='declined'?'':'ההורדה לא הצליחה. אפשר לנסות שוב.')}
+  finally{b.disabled=false}
+});
+
+function itemHTML(st,it){
+  const key=k(st,it),ro=T_(),fb=S.fb[key];
+  if(it.t==='rundown')return rundownHTML();
+  if(it.t==='srt'){const v=S.a[key]||'';if(T_())return v?`<div class="srtbox"><span class="srtst">התלמיד הפיק קובץ כתוביות.</span><div class="srtpre">${esc(v.slice(0,1200))}</div></div>`:'';
+    return `<div class="srtbox"><label for="${key}">הדבקת קובץ הכתוביות (SRT)</label><textarea id="${key}" data-a="${key}" dir="rtl" placeholder="1&#10;00:00:01,000 --> 00:00:03,500&#10;שורת כתובית">${esc(v)}</textarea>${v?`<button class="prbtn" data-srtdl="${key}">הורדת קובץ הכתוביות (SRT)</button>`:''}</div>`}
+  if(it.t==='info')return `<div class="info">${it.html}</div>`;
+  if(it.t==='transcript'){const by=S.by[key]&&(S.a[key]||'').trim()?`<div class="by">נכתב לאחרונה על ידי ${esc(STU[S.by[key]]||'')}</div>`:'';
+   return `<div class="q"><label for="${key}">תמלול<span class="hint">כל שורה מתחילה בנקודת זמן, למשל [02:15]</span></label>`+
+    `<textarea id="${key}" data-a="${key}" dir="rtl" ${ro?'readonly':''}>${esc(S.a[key])}</textarea>${by}</div>`}
+  if(it.t==='ivlist')return ivlistHTML(st);
+  if(it.t==='tbl')return tblHTML(key,it,ro,ro?`<div class="fb"><b>משוב המורה</b><textarea data-fb="${key}" placeholder="משוב לטבלה הזו">${esc(fb)}</textarea></div>`:(fb?`<div class="fb"><b>משוב המורה</b>${esc(fb)}</div>`:''));
+  if(it.t==='check')return `<label class="ck ${S.c[key]?'on':''}"><input type="checkbox" data-c="${key}" ${S.c[key]?'checked':''} ${ro?'disabled':''}><span>${esc(lab(it))}</span></label>`;
+  const by=S.by[key]&&(S.a[key]||'').trim()?`<div class="by">נכתב לאחרונה על ידי ${esc(STU[S.by[key]]||'')}</div>`:'';
+  const fbBox=ro?`<div class="fb"><b>משוב המורה</b><textarea data-fb="${key}" placeholder="משוב לתיבה הזו">${esc(fb)}</textarea></div>`:(fb?`<div class="fb"><b>משוב המורה</b>${esc(fb)}</div>`:'');
+  return `<div class="q"><label for="${key}">${esc(lab(it))}${hintH(it)}</label><textarea id="${key}" data-a="${key}" ${ro?'readonly':''}>${esc(S.a[key])}</textarea>${by}${fbBox}</div>`;
+}
+const ckCount=()=>{let a=0,n=0;ALLST.forEach(st=>st.checks.forEach(it=>{n++;if(S.c[k(st,it)])a++}));return [a,n]};
+function ckPage(){
+  const secs=ALLST.filter(st=>st.checks.length).map(st=>{const a=st.checks.filter(it=>S.c[k(st,it)]).length;
+    return `<section class="cksec" style="--c:${st.c}"><h3><span>${esc(st.title)}${st.part==='pair'?' · '+esc(PNAME[person()]):''}</span><small class="${a===st.checks.length?'ok':''}">${a} / ${st.checks.length}</small></h3><div class="checks">${st.checks.map(it=>itemHTML(st,it)).join('')}</div></section>`}).join('');
+  const [a,n]=ckCount();
+  $('card').style.setProperty('--c','#16161a');
+  $('card').innerHTML=`<div class="bar"></div>${''}<div class="ch"><div class="part">עמוד נפרד</div><h2>צ'קליסט הפקה</h2><p class="intro">כל המשימות של ההפקה, לפי השלבים. אחרי שביצעתם משימה, סמנו אותה כאן. ${a} מתוך ${n} משימות בוצעו.</p></div><div class="items">${secs}</div>`;
+  $('prev').parentNode.hidden=true;
+}
+
+function card(){
+  if(CK){ckPage();return}
+  $('prev').parentNode.hidden=false;
+  const st=STAGES[cur],ro=T_(),gk=st.part==='pair'?person()+':'+st.id:st.id,g=S.g[gk],sk=st.optional?S.c[st.id+':skip']:false;
+  let html='',run=[];
+  const flush=()=>{if(run.length){html+=`<div class="checks">${run.join('')}</div>`;run=[]}};
+  if(st.optional)html+=`<label class="ck skip ${sk?'on':''}"><input type="checkbox" data-c="${st.id}:skip" ${sk?'checked':''} ${ro?'disabled':''}><span>${esc(st.optional)}</span></label>`;
+  if(!sk)st.items.filter(shown).forEach(it=>{if(it.t==='check')run.push(itemHTML(st,it));else{flush();html+=helpBlk(it)+itemHTML(st,it)}});flush();
+  $('card').style.setProperty('--c',st.c);
+  $('card').innerHTML=`<div class="bar"></div><div class="ch"><div class="part">${st.part==='pair'?`פרק החוץ של ${PNAME[person()]} (${PAIR[person()]})`:'משותף לרביעייה'} · שלב ${cur+1} מתוך ${STAGES.length}</div><h2>${esc(st.title)}</h2><p class="intro">${esc(st.intro)}</p></div><div class="items">${html}</div>`+
+   (ro?`<div class="grade"><b>ציון לשלב</b><input type="number" min="0" max="100" inputmode="numeric" data-g="${gk}" value="${g??''}" aria-label="ציון לשלב"><textarea class="gnote" data-gn="${gk}" placeholder="הערה לשלב: מה חסר, מה טוב, מה לשפר" aria-label="הערה לשלב">${esc((S.gn||{})[gk])}</textarea></div>`:(g!=null||(S.gn||{})[gk]?`<div class="grade"><b>ציון המורה לשלב</b><span class="gnum">${g!=null?esc(g):'—'}</span>${(S.gn||{})[gk]?`<div class="gnote-r">💬 ${esc(S.gn[gk])}</div>`:''}</div>`:''));
+  document.querySelectorAll('#card textarea').forEach(grow);
+  $('prev').disabled=cur===0;$('next').disabled=cur===STAGES.length-1;
+}
+/* v1.4 – סיכום התקדמות לדשבורד המורה: משימות שבוצעו מתוך הכול, לפי שלב ולפי זוג */
+function progress(){const sv=[role,viewing],out={stages:[]},add=(x,r)=>{out[x]=out[x]||[0,0];out[x][0]+=r[0];out[x][1]+=r[1]};
+  const cnt=st=>{let d=0,n=0;st.items.filter(shown).forEach(it=>{if(it.t==='info')return;n++;if(it.t==='srt'?(S.a[k(st,it)]||'').trim():itemDone(st,it))d++});(st.checks||[]).forEach(it=>{n++;if(S.c[k(st,it)])d++});return [d,n]};
+  try{role='teacher';ALLST.forEach(st=>{if(st.part==='shared'){viewing='pA';const r=cnt(st);out.stages.push({t:st.title,p:'s',s:r});add('shared',r)}
+    else{const e={t:st.title,p:'p'};['pA','pB'].forEach(P=>{viewing=P;const r=cnt(st);e[P]=r;add(P,r)});out.stages.push(e)}})}
+  finally{[role,viewing]=sv}
+  ['shared','pA','pB'].forEach(x=>out[x]=out[x]||[0,0]);out.all=[out.shared[0]+out.pA[0]+out.pB[0],out.shared[1]+out.pA[1]+out.pB[1]];return out}
+function stampProg(){const p=progress(),o=Object.assign({},S.prog||{});delete o.at;if(JSON.stringify(o)!==JSON.stringify(p)){p.at=Date.now();S.prog=p}}
+
+const all=()=>{roles();ribbon();card()};
+const refreshTL=()=>{const w=$('tlwrap');if(w)w.innerHTML=timeline();ribbon()};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='ckbtn'){CK=true;all();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(d.i!==undefined)CK=false;
+  if(b.dataset.ivadd){const L=ivs();let n=L.length+1;while(L.some(x=>x.id==='t'+n))n++;L.push({id:'t'+n,who:b.dataset.ivadd,name:''});save();card();ribbon();return}
+  if(b.dataset.ivdel!==undefined){const L=ivs(),i=+b.dataset.ivdel;if(b.dataset.sure){const iv=L.splice(i,1)[0];delete S.a['timlul:'+iv.id];save();card();ribbon()}else{b.dataset.sure=1;b.textContent='למחוק?'}return}
+  if(b.dataset.srtdl){giveFile('kotarot.srt',new Blob([S.a[b.dataset.srtdl]||''],{type:'text/plain'})).catch(()=>{});return}
+  if(d.r){role=d.r;if(role!=='teacher')viewing=PAIROF[role];all()}
+  else if(d.v){viewing=d.v;all()}
+  else if(d.i){cur=+d.i;all();window.scrollTo({top:0,behavior:'smooth'})}
+  else if(d.up){const i=+d.up;[S.rd[i-1],S.rd[i]]=[S.rd[i],S.rd[i-1]];save();card();ribbon()}
+  else if(d.down){const i=+d.down;[S.rd[i+1],S.rd[i]]=[S.rd[i],S.rd[i+1]];save();card();ribbon()}
+  else if(d.del){if(d.sure){S.rd.splice(+d.del,1);save();card();ribbon()}else{d.sure=1;b.textContent='?';b.setAttribute('aria-label','ללחוץ שוב למחיקה')}}
+  else if(b.dataset.tadd&&!T_()){tblAdd(b.dataset.tadd);save();card()}
+  else if(b.id==='addRow'){S.rd.push(['bridge','חלק חדש',30]);save();card();ribbon()}
+  else if(b.id==='prev'&&cur>0){cur--;all()}
+  else if(b.id==='next'&&cur<STAGES.length-1){cur++;all();$('card').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(b.id==='reset'){if(d.sure){S=SAMPLE();save();delete d.sure;b.textContent='איפוס הדוגמה';all()}else{d.sure=1;b.textContent='ללחוץ שוב לאישור'}}
+});
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.ivname!==undefined){ivs()[+d.ivname].name=t.value;save();return}
+  if(d.a!==undefined){S.a[d.a]=t.value;S.by[d.a]=role;grow(t);save();ribbon()}
+  else if(d.tb!==undefined){tblInput(t);S.by[d.tb]=role;save();ribbon()}
+  else if(d.fb!==undefined){S.fb[d.fb]=t.value;grow(t);save()}
+  else if(d.gn!==undefined){S.gn=S.gn||{};if(t.value.trim())S.gn[d.gn]=t.value;else delete S.gn[d.gn];grow(t);save()}
+  else if(d.g!==undefined){const v=t.value===''?null:Math.max(0,Math.min(100,+t.value));if(v==null)delete S.g[d.g];else S.g[d.g]=v;save()}
+  else if(d.c!==undefined){S.c[d.c]=t.checked;save();if(d.c.endsWith(':skip'))card();else t.closest('.ck').classList.toggle('on',t.checked);ribbon()}
+  else if(d.rn!==undefined){S.rd[+d.rn][1]=t.value;save()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+
+  if(d.rt!==undefined){S.rd[+d.rt][0]=t.value;save();card();ribbon()}
+  else if(d.rs!==undefined){const s=toSec(t.value);if(s!=null)S.rd[+d.rs][2]=s;t.value=mmss(S.rd[+d.rs][2]);save();refreshTL()}
+});
+window.addEventListener('resize',()=>document.querySelectorAll('#card textarea').forEach(grow));
+all();if(window.VC_CTX)save();
+if(window.VC_CTX)VC_CTX.onRemote(d=>{S=d;['a','c','fb','g','gn'].forEach(x=>S[x]=S[x]||{});const ae=document.activeElement;if(ae&&ae.matches&&ae.matches('textarea,input,select')&&$('card').contains(ae)){ribbon();return}all()});
+}
+</script>
+
+<!-- ===== מפעיל: התחברות ← רביעייה ← בחירת תיק ===== -->
+<script type="module">
+/* ===== מפעיל: התחברות ← צוות ← בחירת תיק (או דשבורד מורה) =====
+   VC_CTX הוא הגשר בין המפעיל לקוד של כל תיק:
+   role (s1–s4 או teacher), names (שמות חברי הרביעייה), data (הנתונים מהענן),
+   save(S) (שמירה), onRemote(fn) (שינויים של חברי הרביעייה האחרים).
+   בלי התחברות ("מצב דוגמה") VC_CTX לא מוגדר והתיק נשמר במכשיר בלבד. */
+const firebaseConfig={
+  apiKey:"AIzaSyCM8W4R5KCZGiLuFrsBSIP4U0G6p6hlnlQ",
+  authDomain:"tikvideokast.firebaseapp.com",
+  projectId:"tikvideokast",
+  storageBucket:"tikvideokast.firebasestorage.app",
+  messagingSenderId:"1056578057581",
+  appId:"1:1056578057581:web:e5391ae85b87a5a1939664"
+};
+const FB='https://www.gstatic.com/firebasejs/13.5.1/';
+const APPS={ya:{run:'APP_YA',title:'פרויקטון וידאוקאסט י״א'},yb:{run:'APP_YB',title:'הפקת גמר וידאוקאסט י״ב'}};
+const SLOTS={s1:'זוג א׳ · תלמיד/ה 1',s2:'זוג א׳ · תלמיד/ה 2',s3:'זוג ב׳ · תלמיד/ה 1',s4:'זוג ב׳ · תלמיד/ה 2'};
+const MAPS=['a','c','by','fb','g','gn','ivs','ivCur'];   // שדות שנשמרים מפתח-מפתח, כדי שכמה תלמידים יכתבו במקביל
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o??null));
+const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+
+/* ---------- שכבת Firebase ----------
+   teachers/{email}  מורה (נוצר ידנית ב-Console)
+   users/{uid}       כל תלמיד שהתחבר נרשם כאן, כדי שהמורה יוכל לשבץ אותו
+   teams/{id}        צוות (רביעייה) שהמורה יצר: { name, teacher, memberUids, members:{uid:{slot,name}} }
+   teams/{id}/apps/{ya|yb}  התיק של הצוות. j.prog = סיכום ההתקדמות לדשבורד */
+async function firebaseDB(){
+  const [{initializeApp},A,F]=await Promise.all([import(FB+'firebase-app.js'),import(FB+'firebase-auth.js'),import(FB+'firebase-firestore.js')]);
+  const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=F.getFirestore(app);
+  const teamRef=id=>F.doc(db,'teams',id);
+  return {
+    onAuth:cb=>A.onAuthStateChanged(auth,cb),
+    signIn:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
+    signOut:()=>A.signOut(auth),
+    isTeacher:async u=>{try{return (await F.getDoc(F.doc(db,'teachers',u.email))).exists()}catch(e){return false}},
+    register:u=>F.setDoc(F.doc(db,'users',u.uid),{name:u.displayName||'',first:firstName(u),email:u.email||'',photo:u.photoURL||'',seen:F.serverTimestamp()},{merge:true}),
+    myTeam:async u=>{const q=await F.getDocs(F.query(F.collection(db,'teams'),F.where('memberUids','array-contains',u.uid)));return q.empty?null:{code:q.docs[0].id,...q.docs[0].data()}},
+    listTeams:async()=>(await F.getDocs(F.collection(db,'teams'))).docs.map(d=>({code:d.id,...d.data()})),
+    listUsers:async()=>(await F.getDocs(F.collection(db,'users'))).docs.map(d=>({uid:d.id,...d.data()})),
+    getTeam:async id=>{const d=await F.getDoc(teamRef(id));return d.exists()?{code:id,...d.data()}:null},
+    getProgress:async id=>{const out={};await Promise.all(['ya','yb'].map(async a=>{try{const d=await F.getDoc(F.doc(db,'teams',id,'apps',a));
+      const t=d.exists()&&d.data().j&&d.data().j.prog;out[a]=t?JSON.parse(t):null}catch(e){out[a]=null}}));return out},
+    createTeam:async(name,teacher)=>{const id=newCode();await F.setDoc(teamRef(id),{name,teacher,created:F.serverTimestamp(),memberUids:[],members:{}});return id},
+    renameTeam:(id,name)=>F.updateDoc(teamRef(id),{name}),
+    deleteTeam:id=>F.deleteDoc(teamRef(id)),
+    /* שיבוץ: uid למקום slot בצוות id (uid ריק = ריקון המקום). מוציא את התלמיד מכל צוות אחר */
+    assign:async(id,slot,uid,name)=>{
+      if(uid){const q=await F.getDocs(F.query(F.collection(db,'teams'),F.where('memberUids','array-contains',uid)));
+        for(const d of q.docs)if(d.id!==id)await F.updateDoc(d.ref,{memberUids:F.arrayRemove(uid),['members.'+uid]:F.deleteField()})}
+      await F.runTransaction(db,async tx=>{const r=teamRef(id),d=await tx.get(r);if(!d.exists())throw new Error('noteam');
+        const t=d.data(),members={...(t.members||{})};
+        Object.keys(members).forEach(u=>{if(members[u].slot===slot||u===uid)delete members[u]});
+        if(uid)members[uid]={slot,name};
+        tx.update(r,{members,memberUids:Object.keys(members)})})},
+    openApp:async(code,appId,onData)=>{
+      const r=F.doc(db,'teams',code,'apps',appId);
+      const first=await F.getDoc(r);
+      if(!first.exists())await F.setDoc(r,{a:{},c:{},fb:{},g:{},gn:{},j:{}},{merge:true});
+      F.onSnapshot(r,s=>onData(s.data()||{}));
+      return ops=>{if(!ops.length)return Promise.resolve();
+        const args=[];ops.forEach(([path,val])=>{args.push(new F.FieldPath(...path),val===undefined?F.deleteField():val)});
+        return F.updateDoc(r,...args)}}
+  };
+}
+function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(6));b.forEach(x=>s+=A[x%A.length]);return s}
+
+/* ---------- סנכרון: S של התיק ⇄ מסמך בענן ----------
+   מפות (a, c, fb...) נכתבות מפתח-מפתח. שדות אחרים (רשימות כמו הליינאפ) נשמרים כטקסט JSON תחת j. */
+function decode(d){const S={};Object.entries(d||{}).forEach(([k,v])=>{if(k==='j')Object.entries(v||{}).forEach(([n,t])=>{try{S[n]=JSON.parse(t)}catch(e){}});else if(MAPS.includes(k))S[k]=v||{}});return S}
+function diff(S,base){const ops=[];const keys=new Set([...Object.keys(S||{}),...Object.keys(base||{})]);
+  keys.forEach(k=>{if(MAPS.includes(k)){const a=S[k]||{},b=base[k]||{};new Set([...Object.keys(a),...Object.keys(b)]).forEach(x=>{if(!same(a[x],b[x]))ops.push([[k,x],a[x]===undefined?undefined:clone(a[x])])})}
+    else if(!same(S[k],base[k]))ops.push([['j',k],S[k]===undefined?undefined:JSON.stringify(S[k])])});
+  return ops}
+function apply(T,path,val){if(path[0]==='j'){if(val===undefined)delete T[path[1]];else T[path[1]]=JSON.parse(val);return}
+  T[path[0]]=T[path[0]]||{};if(val===undefined)delete T[path[0]][path[1]];else T[path[0]][path[1]]=clone(val)}
+
+async function cloudCtx(DB,team,appId,role){
+  let base=null,S=null,remoteCb=null,timer=null,write=null,ready;
+  const got=new Promise(r=>ready=r);
+  write=await DB.openApp(team.code,appId,d=>{
+    const R=decode(d);
+    if(!base){base=clone(R);ready(R);return}
+    const mine=S?diff(S,base):[];           // מה שעוד לא נשלח
+    base=clone(R);
+    const merged=clone(R);mine.forEach(([p,v])=>apply(merged,p,v));
+    if(remoteCb&&S&&!same(merged,S))remoteCb(merged);
+  });
+  const data=await got;
+  const flush=()=>{clearTimeout(timer);timer=null;if(!S)return;const ops=diff(S,base);if(!ops.length)return;
+    base=clone(S);setStatus('שומר…');write(ops).then(()=>setStatus('נשמר בענן ✓')).catch(e=>{setStatus('השמירה נכשלה. בדקו את החיבור לאינטרנט.');console.error(e)})};
+  addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+  const names={};Object.values(team.members||{}).forEach(m=>{names[m.slot]=m.name});
+  Object.keys(SLOTS).forEach((s,i)=>{if(!names[s])names[s]='תלמיד/ה '+(i+1)});
+  return {role,names,data,team:team.name,
+    save:x=>{S=x;clearTimeout(timer);timer=setTimeout(flush,700)},
+    onRemote:fn=>{remoteCb=d=>{S=d;fn(d)}},
+    attach:x=>{S=x}};
+}
+function setStatus(t){const f=$('footNote');if(f)f.textContent=t}
+
+/* ---------- מסכים ---------- */
+const P=()=>$('pickBody');
+function view(html){P().innerHTML=html}
+function appCards(note){return `${note||''}<p class="lead">באיזה תיק עובדים?</p><div class="opts">${$('optsTpl').innerHTML}</div>`}
+function userBar(u,extra){return `<div class="ubar"><span>${u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:''}${esc(u.displayName||u.email)}${extra||''}</span><button class="lnk" data-act="out">התנתקות</button></div>`}
+function firstName(u){return (u.displayName||u.email||'').split(/[\s@]/)[0]}
+const bySlot=t=>{const by={};Object.values(t.members||{}).forEach(m=>by[m.slot]=m.name);return by};
+const teamLine=t=>{const by=bySlot(t);return `זוג א׳: ${esc(by.s1||'—')} ו${esc(by.s2||'—')} · זוג ב׳: ${esc(by.s3||'—')} ו${esc(by.s4||'—')}`};
+const pct=r=>r&&r[1]?Math.round(r[0]/r[1]*100):0;
+const bar=(r,c)=>`<span class="pbar" title="${r?r[0]+' מתוך '+r[1]+' משימות':''}"><i style="width:${pct(r)}%;${c?'background:'+c:''}"></i></span><b class="pn">${pct(r)}%</b>`;
+
+let DB=null,USER=null,TEAM=null,TEACHER=false,MYSLOT=null,ALL_TEAMS=false;
+function showSignedOut(err){P().dataset.mode='';view(`<p class="lead">כדי שהתיק יישמר ושכל חברי הצוות יעבדו עליו יחד, מתחברים עם חשבון Google.</p>
+  <button class="gbtn" data-act="in"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>התחברות עם Google</button>
+  ${err?`<p class="err">${esc(err)}</p>`:''}
+  <p class="demo"><button class="lnk" data-act="demo">כניסה למצב דוגמה</button> · בלי התחברות, הכול נשמר במכשיר הזה בלבד</p>`)}
+function showDemo(){P().dataset.mode='demo';view(`<div class="ubar"><span>מצב דוגמה</span><button class="lnk" data-act="back">חזרה להתחברות</button></div>`+appCards('<p class="note">מצב דוגמה: השמות והתשובות לדוגמה, והכול נשמר במכשיר הזה בלבד.</p>'))}
+function showWaiting(){P().dataset.mode='';
+  view(userBar(USER)+`<div class="wait"><b>המורה עוד לא שיבץ/ה אותך לצוות.</b><p>אחרי השיבוץ, תיק ההפקה של הצוות שלך יופיע כאן. אם כבר שובצת, אפשר לרענן.</p><button class="go" data-act="recheck">רענון</button></div>`)}
+function showTeam(){P().dataset.mode='team';
+  const SL={s1:'זוג א׳',s2:'זוג א׳',s3:'זוג ב׳',s4:'זוג ב׳'};
+  view(userBar(USER,` · ${esc(SL[MYSLOT]||'')}`)+`<div class="tcard"><b>${esc(TEAM.name||'הצוות שלי')}</b><span>${teamLine(TEAM)}</span></div>`+appCards())}
+
+/* ---------- דשבורד מורה ---------- */
+async function showTeacher(){P().dataset.mode='teacher';document.body.classList.add('wide');
+  view(userBar(USER,' · מורה')+`<div class="dhead"><h2>הצוותים שלי</h2><div class="dact"><label class="lnk"><input type="checkbox" id="allTeams" ${ALL_TEAMS?'checked':''}> כל הצוותים בבית הספר</label><button class="go" data-act="newteam">+ צוות חדש</button></div></div><div id="dash" class="note">טוען…</div>`);
+  try{
+    const [teams,users]=await Promise.all([DB.listTeams(),DB.listUsers()]);
+    const mine=teams.filter(t=>ALL_TEAMS||t.teacher===USER.email).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+    const inTeam=new Set();teams.forEach(t=>(t.memberUids||[]).forEach(u=>inTeam.add(u)));
+    const free=users.filter(u=>!inTeam.has(u.uid)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+    const progs=await Promise.all(mine.map(t=>DB.getProgress(t.code)));
+    const opt=(u,sel)=>`<option value="${esc(u.uid)}" ${sel?'selected':''}>${esc(u.name||u.email)}${u.email?' · '+esc(u.email):''}</option>`;
+    const SLN={s1:'זוג א׳ · 1',s2:'זוג א׳ · 2',s3:'זוג ב׳ · 1',s4:'זוג ב׳ · 2'};
+    const card=(t,pr)=>{const occ={};Object.entries(t.members||{}).forEach(([u,m])=>occ[m.slot]={uid:u,...m});
+      const slots=Object.keys(SLN).map(s=>`<label class="slot"><span>${SLN[s]}</span><select data-assign="${esc(t.code)}" data-slot="${s}"><option value="">— ריק —</option>${occ[s]?`<option value="${esc(occ[s].uid)}" selected>${esc(occ[s].name)}</option>`:''}${free.map(u=>opt(u)).join('')}</select></label>`).join('');
+      const appBox=(a,title)=>{const p=pr[a];if(!p)return `<div class="pap"><div class="pt"><b>${title}</b><span class="note" style="margin:0">הצוות עוד לא התחיל</span></div><button class="lnk" data-open="${a}" data-team="${esc(t.code)}">פתיחת התיק ←</button></div>`;
+        const st=p.stages.map(x=>x.p==='s'?`<tr><td>${esc(x.t)}</td><td colspan="2" class="pc">${bar(x.s)}</td></tr>`:`<tr><td>${esc(x.t)}</td><td class="pc">${bar(x.pA,'#1769e0')}</td><td class="pc">${bar(x.pB,'#2a9d4b')}</td></tr>`).join('');
+        return `<div class="pap"><div class="pt"><b>${title}</b>${bar(p.all,'var(--ink)')}</div>
+          <div class="psub"><span>משותף ${bar(p.shared)}</span><span>זוג א׳ ${bar(p.pA,'#1769e0')}</span><span>זוג ב׳ ${bar(p.pB,'#2a9d4b')}</span></div>
+          <details><summary>פירוט לפי שלבים${p.at?` · עודכן ${new Date(p.at).toLocaleDateString('he-IL')}`:''}</summary><table class="ptab"><thead><tr><th>שלב</th><th>זוג א׳</th><th>זוג ב׳</th></tr></thead><tbody>${st}</tbody></table></details>
+          <button class="lnk" data-open="${a}" data-team="${esc(t.code)}">פתיחת התיק ←</button></div>`};
+      return `<section class="team"><div class="th"><input class="tn" value="${esc(t.name||'')}" data-rename="${esc(t.code)}" aria-label="שם הצוות">${(t.memberUids||[]).length?'':`<button class="lnk del" data-del="${esc(t.code)}">מחיקה</button>`}</div>
+        <div class="slots4">${slots}</div><div class="papps">${appBox('ya','י״א · פרויקטון')}${appBox('yb','י״ב · הפקת גמר')}</div></section>`};
+    $('dash').outerHTML=`<div id="dash">${free.length?`<p class="note">${free.length} תלמידים התחברו ועוד לא שובצו: ${free.map(u=>esc(u.name||u.email)).join(', ')}</p>`:'<p class="note">כל התלמידים שהתחברו שובצו לצוותים.</p>'}
+      ${mine.length?`<div class="teams">${mine.map((t,i)=>card(t,progs[i])).join('')}</div>`:'<p class="note">עוד אין צוותים. יוצרים צוות בכפתור "+ צוות חדש", ומשבצים אליו תלמידים שהתחברו לאפליקציה.</p>'}</div>`;
+  }catch(e){console.error(e);$('dash').textContent='לא הצלחתי לטעון את הדשבורד. בדקו שהחשבון שלכם מוגדר כמורה.'}}
+
+async function start(id){
+  const app=APPS[id];if(!app)return;
+  const mode=P().dataset.mode;
+  if(mode==='team'||mode==='teacher'){
+    view('<p class="lead">פותח את התיק…</p>');
+    try{window.VC_CTX=await cloudCtx(DB,TEAM,id,mode==='teacher'?'teacher':MYSLOT)}
+    catch(e){console.error(e);view('<p class="err">לא הצלחתי לפתוח את התיק. בדקו את החיבור ונסו שוב.</p><button class="lnk" data-switch="1">חזרה</button>');return}
+  }
+  document.body.classList.remove('wide');
+  $('pick').remove();$('css-pick').media='not all';$('css-'+id).media='all';
+  document.body.append($('tpl-'+id).content.cloneNode(true));
+  document.title=app.title;window.scrollTo(0,0);
+  window[app.run]();
+  if(window.VC_CTX){$('reset').hidden=true;setStatus(`נשמר בענן · ${window.VC_CTX.team||''}`)}
+}
+
+document.addEventListener('change',async e=>{
+  const s=e.target.closest('[data-assign]');
+  if(s){const u=s.value,name=u?s.options[s.selectedIndex].textContent.split(' · ')[0]:'';s.disabled=true;
+    try{await DB.assign(s.dataset.assign,s.dataset.slot,u,name)}catch(err){console.error(err);alertBox('השיבוץ לא הצליח.')}showTeacher();return}
+  if(e.target.id==='allTeams'){ALL_TEAMS=e.target.checked;showTeacher();return}
+  const r=e.target.closest('[data-rename]');if(r){try{await DB.renameTeam(r.dataset.rename,r.value.trim())}catch(err){console.error(err)}}
+});
+function alertBox(t){const d=$('dash');if(d)d.insertAdjacentHTML('afterbegin',`<p class="err">${esc(t)}</p>`)}
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-app]');if(a){start(a.dataset.app);return}
+  if(e.target.closest('[data-switch]')){location.reload();return}
+  const o=e.target.closest('[data-open]');if(o){TEAM=await DB.getTeam(o.dataset.team);if(TEAM)start(o.dataset.open);return}
+  const d=e.target.closest('[data-del]');if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent='למחוק? לחיצה נוספת';return}await DB.deleteTeam(d.dataset.del);showTeacher();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
+  if(act==='demo')showDemo();
+  else if(act==='back')boot();
+  else if(act==='in'){b.disabled=true;try{await DB.signIn()}catch(err){showSignedOut(err&&err.code==='auth/popup-closed-by-user'?'':'ההתחברות לא הצליחה. נסו שוב.')}}
+  else if(act==='out'){document.body.classList.remove('wide');await DB.signOut()}
+  else if(act==='recheck')afterSignIn();
+  else if(act==='newteam'){b.disabled=true;try{const n=await DB.listTeams();await DB.createTeam('צוות '+(n.length+1),USER.email)}catch(err){console.error(err)}showTeacher()}
+});
+
+async function afterSignIn(){
+  view('<p class="lead">טוען…</p>');
+  TEACHER=await DB.isTeacher(USER);
+  if(TEACHER){showTeacher();return}
+  try{await DB.register(USER)}catch(e){console.error(e)}
+  try{TEAM=await DB.myTeam(USER)}catch(e){console.error(e);TEAM=null}
+  if(!TEAM){showWaiting();return}
+  MYSLOT=(TEAM.members[USER.uid]||{}).slot;showTeam();
+}
+let unsub=null;
+async function boot(){
+  P().dataset.mode='';
+  if(!DB){view('<p class="lead">טוען…</p>');
+    try{DB=window.VC_FAKE_DB||await firebaseDB()}catch(e){console.error(e);view('<p class="err">לא הצלחתי לטעון את ההתחברות. אפשר להיכנס במצב דוגמה.</p><p class="demo"><button class="lnk" data-act="demo">כניסה למצב דוגמה</button></p>');return}}
+  if(!unsub)unsub=DB.onAuth(u=>{USER=u;if($('pick')){if(u)afterSignIn();else showSignedOut()}});
+  else if(USER)afterSignIn();else showSignedOut();
+}
+boot();
+</script>
+</body>
+</html>

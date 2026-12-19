@@ -1,0 +1,53 @@
+rules_version = '2';
+// כללי אבטחה לתיק ההפקה – וידאוקאסט (פרויקט Firebase: tikvideokast), גרסה 1.4
+//
+// teachers/{email}           מסמך לכל מורה. נוצר ידנית ב-Console (Document ID = כתובת ה-Gmail).
+// users/{uid}                תלמיד שהתחבר נרשם כאן, כדי שהמורה יוכל לשבץ אותו.
+// teams/{id}                 צוות שהמורה יצר: { name, teacher, memberUids: [uid...], members: { uid: { slot, name } } }
+// teams/{id}/apps/{ya|yb}    התיק של הצוות.
+//
+// רק מורה יוצר צוותים ומשבץ. תלמיד רואה רק את הצוות והתיק שהמורה שיבץ אותו אליהם.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isTeacher() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.token.email));
+    }
+
+    // ---------- מורים ----------
+    match /teachers/{email} {
+      allow get: if signedIn() && request.auth.token.email == email;
+      allow list, write: if false;
+    }
+
+    // ---------- תלמידים רשומים ----------
+    match /users/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'first', 'email', 'photo', 'seen']);
+      allow delete: if isTeacher();
+    }
+
+    // ---------- צוותים: רק המורה יוצר ומשבץ ----------
+    match /teams/{id} {
+      allow get, list: if isTeacher() || (signedIn() && request.auth.uid in resource.data.memberUids);
+      allow create, update, delete: if isTeacher();
+
+      // ---------- התיק של הצוות ----------
+      match /apps/{app} {
+        function inTeam() {
+          return signedIn() && request.auth.uid in get(/databases/$(database)/documents/teams/$(id)).data.memberUids;
+        }
+        allow read: if isTeacher() || inTeam();
+        allow create: if (isTeacher() || inTeam()) && app in ['ya', 'yb'];
+        // תלמידים לא יכולים לשנות משוב (fb), ציונים (g) והערות מורה (gn)
+        allow update: if isTeacher()
+          || (inTeam() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['fb', 'g', 'gn']));
+        allow delete: if false;
+      }
+    }
+  }
+}
